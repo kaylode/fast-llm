@@ -25,15 +25,22 @@ This repository contains an inference pipeline that runs in a Docker container m
 ```
 
 ### Using Make (Recommended)
-For the judge environment setup, use the provided Makefile commands:
+For the judge environment setup, use the provided Makefile commands. You can choose the container engine at runtime:
 ```bash
-make build          # Build Docker image
-make run            # Run the container
-make test           # Build and run
-make download-models # Download models
-make clean          # Clean up
-make zip            # Create submission zip
+# Default uses Docker
+make build             # Build image (Docker only)
+make run               # Run with selected engine
+make test              # Build (Docker) then run
+make download-models   # Download models
+make clean             # Clean up
+make zip               # Create submission zip
+
+# Select engine explicitly
+ENGINE=docker make run
+ENGINE=udocker make run
 ```
+
+Note: You can also set `ENGINE=udocker` in a `.env` file to make it the default on your cluster.
 ### Using local env
 For development outside Docker, set up a virtual environment and install dependencies:
 
@@ -78,11 +85,38 @@ If you want to test the Docker setup without downloading large models, you can:
 1. Modify `inferencePipeline/load.py` to use a smaller model
 2. Or run the container with internet access to download models on-the-fly:
    ```bash
-   docker run --rm \
+    docker run --rm \
        -e HF_HUB_OFFLINE=0 \
        -e TRANSFORMERS_OFFLINE=0 \
        fast-llm:latest
    ```
+
+## Running with udocker (clusters without Docker)
+
+If your cluster only supports udocker, this repository now supports selecting udocker as the container engine.
+
+- Run with udocker:
+  ```bash
+  ENGINE=udocker make run
+  ```
+
+- Build with udocker: udocker cannot build from Dockerfiles. Use one of these options:
+  1) Build locally with Docker, then export and import into udocker:
+      ```bash
+      docker build -t fast-llm:latest .
+      docker save -o fast-llm.tar fast-llm:latest
+      udocker load -i fast-llm.tar
+      ENGINE=udocker make run
+      ```
+  2) Publish the image to a registry and `udocker pull <image>` on the cluster, then set `IMAGE=<image>`:
+      ```bash
+      IMAGE=<registry>/<namespace>/fast-llm:latest ENGINE=udocker make run
+      ```
+
+What changes when using udocker:
+- CPU/memory limits are not enforced (udocker runs in userspace).
+- Volume mounts (-v), environment variables (-e), and working directory (-w) are supported and already wired in the Makefile.
+
 
 ## Creating Submission ZIP
 

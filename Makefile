@@ -1,19 +1,42 @@
-.PHONY: help build run download-models clean test zip setup-local test-local
+.PHONY: help build run download-models clean test zip setup-local test-local engine-info
+
+# Load optional env vars from .env (e.g., ENGINE)
+-include .env
+
+# Container engine selection: docker or udocker
+ENGINE ?= docker
+IMAGE ?= fast-llm:latest
+UDOCKER ?= udocker
 
 help:
 	@echo "Available commands:"
-	@echo "  make build          - Build the Docker image"
-	@echo "  make run            - Run the Docker container"
-	@echo "  make download-models- Download models to local cache"
-	@echo "  make test           - Build and run the container"
-	@echo "  make create-env     - Setup local venv (requires python3-venv)"
-	@echo "  make clean          - Remove Docker images and containers"
-	@echo "  make zip            - Create submission zip file"
+	@echo "  make build            - Build the image (docker only)"
+	@echo "  make run              - Run the container with $${ENGINE} (docker|udocker)"
+	@echo "  make test             - Build (docker) and run"
+	@echo "  make download-models  - Download models to local cache"
+	@echo "  make create-env       - Setup local venv (requires python3-venv)"
+	@echo "  make clean            - Remove images (engine-aware)"
+	@echo "  make zip              - Create submission zip file"
+	@echo "  make engine-info      - Show selected container engine"
+	@echo "\nTips: set ENGINE=udocker to run on clusters without Docker. You can also put ENGINE=udocker in .env"
+
+engine-info:
+	@echo "ENGINE=$(ENGINE)"
+	@echo "IMAGE=$(IMAGE)"
 
 build:
-	docker build -t fast-llm:latest .
+ifeq ($(ENGINE),docker)
+	docker build -t $(IMAGE) .
+else
+	@echo "Skipping build: ENGINE=$(ENGINE) does not support building from Dockerfile."
+	@echo "Options:"
+	@echo "  1) Build locally with Docker then export and import into udocker:" \
+		  "docker save -o fast-llm.tar $(IMAGE) && $(UDOCKER) load -i fast-llm.tar"
+	@echo "  2) Use a prebuilt image available to udocker (udocker pull <image>)."
+endif
 
 run:
+ifeq ($(ENGINE),docker)
 	docker run --rm \
 		--cpus="8" \
 		--memory="128g" \
@@ -21,12 +44,25 @@ run:
 		-v $$(pwd)/models:/app/models:ro \
 		-v $$(pwd)/run.py:/app/run.py:ro \
 		-v $$(pwd)/inferencePipeline:/app/inferencePipeline:ro \
-		fast-llm:latest
+		$(IMAGE)
+else
+	$(UDOCKER) run \
+		-e DEV=1 \
+		-v $$(pwd)/models:/app/models:ro \
+		-v $$(pwd)/run.py:/app/run.py:ro \
+		-v $$(pwd)/inferencePipeline:/app/inferencePipeline:ro \
+		-w /app \
+		$(IMAGE)
+endif
 
 download-models:
 	./scripts/download-models.sh
 
-test: build run
+test:
+ifeq ($(ENGINE),docker)
+	$(MAKE) build IMAGE=$(IMAGE)
+endif
+	$(MAKE) run ENGINE=$(ENGINE) IMAGE=$(IMAGE)
 
 create-env:
 	@echo "Setting up local environment..."
@@ -39,7 +75,11 @@ create-env:
 	@echo "Setup complete! Run: source venv/bin/activate"
 
 clean:
-	docker rmi fast-llm:latest || true
+ifeq ($(ENGINE),docker)
+	docker rmi $(IMAGE) || true
+else
+	$(UDOCKER) rmi $(IMAGE) || true
+endif
 
 zip:
 	zip -r submission.zip inferencePipeline/ run.py \
