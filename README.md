@@ -127,13 +127,11 @@ Options:
 - Set credentials and variables in `.env`:
     - `DOCKERHUB_USERNAME=<your-username>`
     - `DOCKERHUB_TOKEN=<your-access-token>` (preferred) or `DOCKERHUB_PASSWORD=<your-password>`
-    - Optional: `IMAGE=fast-llm:latest`, `REMOTE_IMAGE=<namespace>/fast-llm:<tag>`
-
+    - `REMOTE_IMAGE=<your-remote-image>` (optional)
 - Use the Make target:
     ```bash
     make publish           # pushes IMAGE to REMOTE_IMAGE or to <DOCKERHUB_USERNAME>/fast-llm:latest
     ```
-
 Notes:
 - If `REMOTE_IMAGE` is not provided, it will be constructed from `DOCKERHUB_USERNAME` + `REMOTE_REPO` (default `fast-llm`) and `TAG` (default `latest`).
 - The publish step logs into Docker Hub using the token/password via stdin for security.

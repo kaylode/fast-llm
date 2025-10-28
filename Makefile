@@ -5,8 +5,13 @@
 
 # Container engine selection: docker or udocker
 ENGINE ?= docker
-IMAGE ?= fast-llm:latest
 UDOCKER ?= udocker
+
+ifeq ($(ENGINE),udocker)
+IMAGE ?= nhtlongcs/fast-llm:latest
+else
+IMAGE ?= fast-llm:latest
+endif
 
 help:
 	@echo "Available commands:"
