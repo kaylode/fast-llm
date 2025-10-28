@@ -1,4 +1,4 @@
-.PHONY: help build run download-models clean test zip setup-local test-local engine-info
+.PHONY: help build run download-models clean test zip setup-local test-local engine-info publish
 
 # Load optional env vars from .env (e.g., ENGINE)
 -include .env
@@ -18,6 +18,7 @@ help:
 	@echo "  make clean            - Remove images (engine-aware)"
 	@echo "  make zip              - Create submission zip file"
 	@echo "  make engine-info      - Show selected container engine"
+	@echo "  make publish          - Login and push image to Docker Hub (docker only)"
 	@echo "\nTips: set ENGINE=udocker to run on clusters without Docker. You can also put ENGINE=udocker in .env"
 
 engine-info:
@@ -85,3 +86,21 @@ zip:
 	zip -r submission.zip inferencePipeline/ run.py \
 		-x "*/__pycache__/*" "*.pyc" "*.pyo" "*/.cache/*" "*/.pytest_cache/*" "*/venv/*" "*/.venv/*" ".DS_Store"
 	@echo "Created submission.zip (excluded cache files)"
+
+# Publish to Docker Hub
+# Variables (can be set via environment or .env):
+#   DOCKERHUB_USERNAME   - Docker Hub username
+#   DOCKERHUB_TOKEN      - Docker Hub access token (preferred) or DOCKERHUB_PASSWORD
+#   IMAGE                - Local image (default fast-llm:latest)
+#   REMOTE_IMAGE         - Full remote image (e.g. user/fast-llm:tag), optional
+#   REMOTE_REPO          - Repo name (default fast-llm), used if REMOTE_IMAGE not provided
+#   TAG                  - Tag (default latest)
+publish:
+ifeq ($(ENGINE),docker)
+	@chmod +x scripts/publish-image.sh
+	./scripts/publish-image.sh --local-image $(IMAGE) \
+		$$( [ -n "$(REMOTE_IMAGE)" ] && echo --remote-image $(REMOTE_IMAGE) ) \
+		$$( [ -n "$(DOCKERHUB_USERNAME)" ] && echo --username $(DOCKERHUB_USERNAME) )
+else
+	@echo "Publish requires Docker CLI. Current ENGINE=$(ENGINE). Please run on a machine with Docker."
+endif

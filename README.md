@@ -117,6 +117,27 @@ What changes when using udocker:
 - CPU/memory limits are not enforced (udocker runs in userspace).
 - Volume mounts (-v), environment variables (-e), and working directory (-w) are supported and already wired in the Makefile.
 
+## Publishing the image to Docker Hub
+
+You can publish the Docker image using the provided script/Make target. This requires the Docker CLI (not udocker).
+
+If you does not have a Docker Hub account, create one and generate an access token at `https://app.docker.com/accounts/YOUR_USERNAME/settings/personal-access-tokens/create`. Replace `YOUR_USERNAME` with your actual Docker Hub username.
+
+Options:
+- Set credentials and variables in `.env`:
+    - `DOCKERHUB_USERNAME=<your-username>`
+    - `DOCKERHUB_TOKEN=<your-access-token>` (preferred) or `DOCKERHUB_PASSWORD=<your-password>`
+    - Optional: `IMAGE=fast-llm:latest`, `REMOTE_IMAGE=<namespace>/fast-llm:<tag>`
+
+- Use the Make target:
+    ```bash
+    make publish           # pushes IMAGE to REMOTE_IMAGE or to <DOCKERHUB_USERNAME>/fast-llm:latest
+    ```
+
+Notes:
+- If `REMOTE_IMAGE` is not provided, it will be constructed from `DOCKERHUB_USERNAME` + `REMOTE_REPO` (default `fast-llm`) and `TAG` (default `latest`).
+- The publish step logs into Docker Hub using the token/password via stdin for security.
+
 
 ## Creating Submission ZIP
 
