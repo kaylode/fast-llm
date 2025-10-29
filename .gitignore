@@ -69,6 +69,7 @@ node_modules/
 *.safetensors
 models/
 checkpoints/
+results/
 
 # Jupyter
 .ipynb_checkpoints/
