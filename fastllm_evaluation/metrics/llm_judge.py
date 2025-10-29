@@ -1,0 +1,104 @@
+
+
+import os
+import os.path as osp
+os.environ['TF_ENABLE_ONEDNN_OPTS'] = '0'
+os.environ['HF_HUB_OFFLINE'] = '1'
+os.environ['TRANSFORMERS_OFFLINE'] = '1'
+
+import json
+import torch
+from .base import BaseMetric
+from transformers import AutoTokenizer, AutoModelForCausalLM
+from utilities import ResponseParser
+
+class JudgeModel(BaseMetric):
+
+    JUDGE_PROMPT = """You are a strict and objective evaluator for a question-answering task.
+Your job is to judge whether a candidate’s answer correctly answers the given question based only on the ground truth answer. Your response shold follow these instructions strictly:
+
+Instructions:
+- Compare the candidate’s answer with the ground truth answer.
+- If the candidate’s answer is semantically correct and matches the ground truth meaning (even if phrased differently), output 1.
+- If the candidate’s answer is incorrect, incomplete, contradicts, or fails to match the ground truth meaning, output 0.
+- Output only a single digit: 0 or 1.
+- Provide your judgment following this JSON format exactly:
+```json
+{{
+    "context": <compare the candidate answer with the ground truth answer and provide a brief explanation here>,
+    "score": int (0 or 1) # 1 if correct, 0 if incorrect
+}}
+```
+
+Here are the candidate’s answer and the ground truth answer:
+```
+- Question: "{question_text}"
+- Ground Truth Answer: "{ground_truth_answer}"
+- Candidate Answer: "{candidate_answer}"
+```
+
+Give your judgement and score following the JSON format above.
+"""
+
+    def __init__(self, model_path, model_name, max_new_tokens:int=100):
+        self.model_path = model_path
+        self.model_name = model_name
+        self.max_new_tokens = max_new_tokens
+        self.parser = ResponseParser()
+        self.get_model(model_path, model_name)
+
+    def __call__(self, predictions, targets, inputs, ids, *args, **kwargs):
+        scores = []
+        avg_scores = []
+        for p, t, inp, i in zip(predictions, targets, inputs, ids):
+            a = self.get_answer(inp, p, t)
+            scores.append({
+                'questionID': i, 'question': inp, 
+                'target': t, 'prediction': p, 
+                'score': int(a['score']), 
+                'context': a['context'], 
+            })
+            avg_scores.append(int(a['score']))
+
+        return {
+            "llm-acc": sum(avg_scores) / len(avg_scores) if avg_scores else 0.0,
+            "detail": scores,
+        }
+
+    def get_model(self, model_path, model_name):
+
+        cache_dir = None
+        model_name = osp.join(model_path, model_name.split('/')[-1])
+
+        tokenizer = AutoTokenizer.from_pretrained(pretrained_model_name_or_path=model_name,
+                                                  cache_dir=cache_dir)
+
+        model = AutoModelForCausalLM.from_pretrained(pretrained_model_name_or_path=model_name,
+                                                     cache_dir=cache_dir,
+                                                     device_map='auto',
+                                                     dtype=torch.bfloat16)
+        self.model = model
+        self.tokenizer = tokenizer
+
+    def get_answer(self, question, answer, ground_truth, parse_json:bool=True):
+        prompt = self.JUDGE_PROMPT.format(
+            question_text=question,
+            candidate_answer=answer,
+            ground_truth_answer=ground_truth
+        )
+ 
+        inputs = self.tokenizer.encode(prompt, padding=True, return_tensors='pt').to(self.model.device)
+
+        attention_mask = torch.ones_like(inputs)
+
+        outputs = self.model.generate(inputs,
+                                      attention_mask=attention_mask,
+                                      max_new_tokens=self.max_new_tokens,
+                                      pad_token_id= self.tokenizer.eos_token_id)
+
+        answer = self.tokenizer.decode(outputs[0][len(inputs[0]):], skip_special_tokens=True)
+
+        if parse_json:
+            return self.parser.parse_json(answer)[0]
+        else:
+            return answer.strip().replace('\n', ' ')
