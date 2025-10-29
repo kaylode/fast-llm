@@ -12,6 +12,17 @@ Your objective is to create an efficient Large Language Model (LLM) inference pi
 - Accuracy through an LLM-as-a-Judge (60%)
 - End-to-End Latency (40%)
 
+## Allowed Models
+- embeddinggemma-300m            
+- gemma-3-1b-it                  
+- Qwen3-0.6B
+- gemma-3-270m-it                
+- Qwen3-1.7B
+- gemma-3-4b-it                  
+- Qwen3-4B
+- Qwen3-Embedding-0.6B
+
+
 ## Data
 You will leverage the available computational resources to implement a pipeline that can answer single-round questions on three subjects: algebra, geography, and history. Please ensure each answer is no longer than 5000 characters.
 
