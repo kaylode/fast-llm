@@ -54,11 +54,12 @@ ifeq ($(ENGINE),docker)
 else
 	$(UDOCKER) run \
 		-e DEV=1 \
-		-v $$(pwd)/models:/app/models:ro \
-		-v $$(pwd)/run.py:/app/run.py:ro \
-		-v $$(pwd)/inferencePipeline:/app/inferencePipeline:ro \
+		-v $$(pwd)/models:/app/models \
+		-v $$(pwd)/run.py:/app/run.py \
+		-v $$(pwd)/inferencePipeline:/app/inferencePipeline \
 		-w /app \
-		$(IMAGE)
+		$(IMAGE) 
+# DEBUGLINE: bash -c "echo '📁 /app structure:' && find /app -maxdepth 2 -type f -o -type d"
 endif
 
 download-models:
