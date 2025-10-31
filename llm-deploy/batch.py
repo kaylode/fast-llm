@@ -1,10 +1,10 @@
 import sglang as sgl
 
 port = 30000
+host = "g129"
+print(f"Server started on http://{host}:{port}")
 
-print(f"Server started on http://0.0.0.0:{port}")
-
-sgl.set_default_backend(sgl.RuntimeEndpoint(f"http://localhost:{port}"))
+sgl.set_default_backend(sgl.RuntimeEndpoint(f"http://{host}:{port}"))
 
 @sgl.function
 def sgl_output(s, prompt):

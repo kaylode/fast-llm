@@ -36,6 +36,8 @@ kill -9 $(lsof -t -i:$LLM_EXPOSE_PORT)
 # https://github.com/sgl-project/sglang/issues/4645#issuecomment-2743304486 (disable radix cache & chunked prefill size)
 
 # -v $MOUNT_SRC:$MOUNT_DST \
+    # --disable-cuda-graph \
+
 udocker run -p $LLM_EXPOSE_PORT:30000 \
     -v $LLM_CKPT_DIR:/sgl-workspace/llm \
     -e LANG="en_US.utf-8" \
@@ -44,10 +46,11 @@ udocker run -p $LLM_EXPOSE_PORT:30000 \
     -e LIBRARY_PATH="/usr/local/cuda/lib64/stubs" \
     --entrypoint /bin/bash $CONTAINER_NAME -c "
     ldconfig /usr/lib64-nvidia && 
+    pip install 'vllm==0.9.2' --break-system-packages &&
     python3 -m sglang.launch_server \
     --model-path /sgl-workspace/llm \
     --host 0.0.0.0 \
     --port 30000 \
-    --disable-cuda-graph \
-    --mem-fraction-static 0.7
+    --max-running-requests 8 \
+    --mem-fraction-static 0.9
     "

@@ -2,9 +2,10 @@ import requests
 
 # Initialize OpenAI-like client
 port = 30000
+host = "g129"
 
 response = requests.post(
-    f"http://0.0.0.0:{port}/generate",
+    f"http://{host}:{port}/generate",
     json={
         "text": "The capital of France is",
         "sampling_params": {
