@@ -1,0 +1,26 @@
+globals:
+  seed: 42
+  result_folder: results
+
+dataset: 
+  name: null
+  num_samples: 500
+
+judge_model: 
+  name: google/gemma-3-4b-it
+  max_new_tokens: 100
+
+hydra:
+  job:
+    name: ${now:%Y-%m-%d_%H-%M-%S}
+  run:
+    dir: ${globals.result_folder}/hydra_logs
+  sweep:
+    dir: ${globals.result_folder}/hydra_logs
+    subdir: ${hydra.job.num}
+
+
+wandb:
+  mode: offline
+  project: fast-llm-huawei2025
+  entity: kaylode

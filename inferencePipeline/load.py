@@ -1,8 +1,11 @@
 import os
+import time
 os.environ['TF_ENABLE_ONEDNN_OPTS'] = '0'
 os.environ['HF_HUB_OFFLINE'] = '1'
 os.environ['TRANSFORMERS_OFFLINE'] = '1'
 
+USE_KV_CACHE = None #'STATIC'  # STATIC or DYNAMIC
+USE_GPU = False
 
 import torch
 from transformers import AutoTokenizer, AutoModelForCausalLM
@@ -18,10 +21,15 @@ class MyModel:
         answers = []
         for q in questions:
             try:
+                start_time = time.perf_counter() 
                 a = self.get_answer(q['question'])
+                elapsed_time = time.perf_counter()- start_time
+                tps = len(a.split()) /elapsed_time # tokens per second
             except:
                 a = ''
-            answers.append({'questionID': q['questionID'], 'answer': a})
+                elapsed_time = None
+                tps = None
+            answers.append({'questionID': q['questionID'], 'answer': a, 'time_elapsed': elapsed_time, 'tokens_per_second': tps})
         return answers
 
     def get_model(self):
@@ -37,10 +45,18 @@ class MyModel:
         tokenizer = AutoTokenizer.from_pretrained(pretrained_model_name_or_path=model_name,
                                                   cache_dir=cache_dir)
 
-        model = AutoModelForCausalLM.from_pretrained(pretrained_model_name_or_path=model_name,
-                                                     cache_dir=cache_dir,
-                                                     device_map='auto',
-                                                     dtype=torch.bfloat16)
+        model_init_kwargs = dict(
+            pretrained_model_name_or_path=model_name,
+            cache_dir=cache_dir,
+            dtype=torch.bfloat16
+        )
+
+        if USE_GPU:
+            model_init_kwargs['device_map'] = 'auto'
+        else:
+            model_init_kwargs['device_map'] = 'cpu'
+            
+        model = AutoModelForCausalLM.from_pretrained(**model_init_kwargs)
 
         self.model = model
         self.tokenizer = tokenizer
@@ -52,10 +68,18 @@ class MyModel:
 
         attention_mask = torch.ones_like(inputs)
 
-        outputs = self.model.generate(inputs,
-                                      attention_mask=attention_mask,
-                                      max_new_tokens=100,
-                                      pad_token_id= self.tokenizer.eos_token_id)
+        generate_kwargs = dict(
+            inputs=inputs,
+            attention_mask=attention_mask,
+            max_new_tokens=100,
+            pad_token_id= self.tokenizer.eos_token_id,
+        )
+
+        if USE_KV_CACHE == 'STATIC':
+            generate_kwargs['use_cache'] = True
+            generate_kwargs['cache_implementation'] = "static"
+
+        outputs = self.model.generate(**generate_kwargs)
 
         answer = self.tokenizer.decode(outputs[0][len(inputs[0]):], skip_special_tokens=True)
 
