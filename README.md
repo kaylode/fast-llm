@@ -49,8 +49,22 @@ You will leverage the available computational resources to implement a pipeline 
 
 
 ## Resources:
+
+#### Datasets
 - https://www.kaggle.com/competitions/kaggle-llm-science-exam/overview
 - https://portal-techarena-ireland.hackathon.com/leaderboard.html
 - https://platform-techarena-ireland.hackathon.com/#/teams
 - https://huggingface.co/datasets/vincentkoc/tiny_qa_benchmark
 - https://huggingface.co/datasets/GeoGPT-Research-Project/GeoRAG-QA
+
+#### KV Cache
+- https://huggingface.co/docs/transformers/en/kv_cache
+
+#### GGUF
+- https://huggingface.co/docs/hub/en/gguf
+- https://github.com/ggml-org/llama.cpp/tree/master
+
+- What you could do is train a model using the Hugging Face tooling (PEFT, TRL, Transformers) and then export your model to the GGUF format: llama.cpp/convert-hf-to-gguf.py at master · ggerganov/llama.cpp · GitHub. You can then run your quantized model on CPU.
+
+#### Quantization
+- https://huggingface.co/docs/transformers/v4.41.2/en//quantization
