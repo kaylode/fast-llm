@@ -20,13 +20,13 @@ Your job is to judge whether a candidate’s answer correctly answers the given 
 Instructions:
 - Compare the candidate’s answer with the ground truth answer.
 - If the candidate’s answer is semantically correct and matches the ground truth meaning (even if phrased differently), output 1.
-- If the candidate’s answer is incorrect, incomplete, contradicts, or fails to match the ground truth meaning, output 0.
-- Output only a single digit: 0 or 1.
+- If the candidate’s answer is incorrect, irrelevant, incomplete, contradicts, or fails to match the ground truth meaning, output 0.
+- Output only a single binary digit: 0 or 1.
 - Provide your judgment following this JSON format exactly:
 ```json
 {{
     "context": <compare the candidate answer with the ground truth answer and provide a brief explanation here>,
-    "score": int (0 or 1) # 1 if correct, 0 if incorrect
+    "score": int (0 or 1) # 1 if correct, 0 if incorrect, no partial credit
 }}
 ```
 
@@ -99,6 +99,12 @@ Give your judgement and score following the JSON format above.
         answer = self.tokenizer.decode(outputs[0][len(inputs[0]):], skip_special_tokens=True)
 
         if parse_json:
-            return self.parser.parse_json(answer)[0]
+            try:
+                response = self.parser.parse_json(answer)[0]
+                response['score'] = response.get('score', 0)
+                response['context'] = response.get('context', 'Error')
+                return response
+            except:
+                return {'score': 0, 'context': f'Parsing error. LLM Output: {answer}'}
         else:
             return answer.strip().replace('\n', ' ')
