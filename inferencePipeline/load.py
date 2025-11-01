@@ -9,7 +9,6 @@ os.environ['TRANSFORMERS_OFFLINE'] = '1'
 import torch
 from transformers import AutoTokenizer, AutoModelForCausalLM
 
-
 class MyModel:
 
     def __init__(self):
@@ -27,9 +26,13 @@ class MyModel:
 
     def get_model(self):
         model_name = 'google/gemma-3-270m-it'
-
-        cache_dir = r'/app/models'
-
+        if 'MODEL_CACHE_DIR' in os.environ:
+            cache_dir = os.environ['MODEL_CACHE_DIR']
+        else:
+            cache_dir = r'/app/models'
+    
+        if 'DEV' in os.environ and os.environ['DEV'] == '1':
+            model_name = os.path.join(cache_dir, model_name.split('/')[-1])
         tokenizer = AutoTokenizer.from_pretrained(pretrained_model_name_or_path=model_name,
                                                   cache_dir=cache_dir)
 
@@ -37,6 +40,7 @@ class MyModel:
                                                      cache_dir=cache_dir,
                                                      device_map='auto',
                                                      dtype=torch.bfloat16)
+
         self.model = model
         self.tokenizer = tokenizer
 
