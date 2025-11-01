@@ -1,0 +1,35 @@
+services:
+    gemma3-sglang:
+        image: ${IMAGE}
+        container_name: ${CONTAINER_NAME}
+        ports:
+            - "${LLM_EXPOSE_PORT}:30000"
+        environment:
+            LANG: en_US.utf-8
+            LC_ALL: en_US.UTF-8
+            LD_LIBRARY_PATH: /usr/lib64-nvidia
+            LIBRARY_PATH: /usr/local/cuda/lib64/stubs
+        volumes:
+            - ${LLM_CKPT_DIR}:/sgl-workspace/llm
+        entrypoint: /bin/bash
+        command: >
+            -c "
+            ldconfig /usr/lib64-nvidia &&
+            python3 -m sglang.launch_server
+            --model-path /sgl-workspace/llm
+            --sampling-backend pytorch
+            --host 0.0.0.0
+            --port 30000
+            --mem-fraction-static 0.9
+            --disable-cuda-graph"
+        deploy:
+            resources:
+                reservations:
+                    devices:
+                        - capabilities: [gpu]
+        networks:
+            - sglang-net
+networks:
+    sglang-net:
+        driver: bridge
+
