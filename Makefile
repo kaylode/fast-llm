@@ -52,7 +52,7 @@ ifeq ($(ENGINE),docker)
 		-v $$(pwd)/inferencePipeline:/app/inferencePipeline:ro \
 		$(IMAGE)
 else
-	$(UDOCKER) run \
+	$(UDOCKER) run --rm \
 		-e DEV=1 \
 		-v $$(pwd)/models:/app/models \
 		-v $$(pwd)/run.py:/app/run.py \

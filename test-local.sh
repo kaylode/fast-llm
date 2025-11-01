@@ -30,6 +30,7 @@ pip install --upgrade pip
 
 # Install dependencies
 echo "Installing dependencies..."
+pip install -e .
 pip install -r inferencePipeline/requirements.txt
 
 # Set environment variables for offline mode (optional for local testing)
@@ -38,12 +39,18 @@ export TRANSFORMERS_OFFLINE=0
 export TF_ENABLE_ONEDNN_OPTS=0
 export DEV="1"
 export MODEL_CACHE_DIR="models"
+MODEL_NAME=$1
 
 # Run the script
 echo "Running inference pipeline..."
-python run.py
+python run.py \
+    --config-name $MODEL_NAME \
+    wandb.mode=offline
 
 # Deactivate virtual environment
 deactivate
 
 echo "Test completed!"
+
+
+# tar czf submission.tar.gz inferencePipeline
