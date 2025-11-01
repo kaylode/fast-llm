@@ -82,7 +82,7 @@ def load_questions(name:str, num_samples: int = None):
             })
     elif name == 'all':
         questions = []
-        for subset in ['dummy', 'sample', 'llm-science', 'tiny_qa_benchmark', 'georag_qa', 'pop-qa', 'sat_history']:
+        for subset in ['sample', 'llm-science', 'tiny_qa_benchmark', 'georag_qa', 'pop-qa', 'sat_history']:
             questions.extend(load_questions(subset, num_samples=num_samples))
     else:
         raise ValueError(f"Unknown question set name: {name}")

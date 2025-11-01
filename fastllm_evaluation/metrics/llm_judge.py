@@ -2,9 +2,6 @@
 
 import os
 import os.path as osp
-os.environ['TF_ENABLE_ONEDNN_OPTS'] = '0'
-os.environ['HF_HUB_OFFLINE'] = '1'
-os.environ['TRANSFORMERS_OFFLINE'] = '1'
 
 import json
 import torch
