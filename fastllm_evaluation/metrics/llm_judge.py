@@ -10,7 +10,7 @@ import json
 import torch
 from .base import BaseMetric
 from transformers import AutoTokenizer, AutoModelForCausalLM
-from utilities import ResponseParser
+from fastllm_evaluation.utilities import ResponseParser
 
 class JudgeModel(BaseMetric):
 
