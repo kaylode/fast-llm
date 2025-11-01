@@ -4,8 +4,13 @@ os.environ['TF_ENABLE_ONEDNN_OPTS'] = '0'
 os.environ['HF_HUB_OFFLINE'] = '1'
 os.environ['TRANSFORMERS_OFFLINE'] = '1'
 
-USE_KV_CACHE = None #'STATIC'  # STATIC or DYNAMIC
-USE_GPU = False
+## Adjust these when submitting to leaderboard
+## During local testing, these can be overriden by setting in the .env file
+os.environ['MODEL_CACHE_DIR'] = os.environ.get('MODEL_CACHE_DIR', r'/app/models')
+os.environ['DEV'] = os.environ.get('DEV', '0')
+os.environ['MODEL_NAME'] = os.environ.get('MODEL_NAME', 'google/gemma-3-270m-it')
+os.environ['USE_KV_CACHE'] = os.environ.get('USE_KV_CACHE', "0") #'STATIC'  # STATIC or DYNAMIC
+os.environ['USE_GPU'] = os.environ.get('USE_GPU', "0")  # '1' or '0'
 
 import torch
 from transformers import AutoTokenizer, AutoModelForCausalLM
@@ -24,12 +29,19 @@ class MyModel:
                 start_time = time.perf_counter() 
                 a = self.get_answer(q['question'])
                 elapsed_time = time.perf_counter()- start_time
-                tps = len(a.split()) /elapsed_time # tokens per second
+
+                res = {'questionID': q['questionID'], 'answer': a}
+                if os.environ.get('DEV', '0') == '1':
+                    res['time_elapsed'] = elapsed_time
+                    res['tokens_per_second'] = len(a.split()) /elapsed_time # tokens per second
+            except KeyboardInterrupt:
+                raise KeyboardInterrupt
             except:
-                a = ''
-                elapsed_time = None
-                tps = None
-            answers.append({'questionID': q['questionID'], 'answer': a, 'time_elapsed': elapsed_time, 'tokens_per_second': tps})
+                res = {'questionID': q['questionID'], 'answer': ''}
+                if os.environ.get('DEV', '0') == '1':
+                    res['time_elapsed'] = None
+                    res['tokens_per_second'] = None
+            answers.append(res)
         return answers
 
     def get_model(self):
@@ -42,6 +54,8 @@ class MyModel:
         if 'DEV' in os.environ and os.environ['DEV'] == '1':
             model_name = os.path.join(cache_dir, model_name.split('/')[-1])
             cache_dir = None
+        
+        print(f"Loading model `{model_name}` from cache dir `{cache_dir}`")
         tokenizer = AutoTokenizer.from_pretrained(pretrained_model_name_or_path=model_name,
                                                   cache_dir=cache_dir)
 
@@ -51,7 +65,7 @@ class MyModel:
             dtype=torch.bfloat16
         )
 
-        if USE_GPU:
+        if os.environ['USE_GPU'] == '1':
             model_init_kwargs['device_map'] = 'auto'
         else:
             model_init_kwargs['device_map'] = 'cpu'
@@ -75,7 +89,7 @@ class MyModel:
             pad_token_id= self.tokenizer.eos_token_id,
         )
 
-        if USE_KV_CACHE == 'STATIC':
+        if os.environ['USE_KV_CACHE'] == 'STATIC':
             generate_kwargs['use_cache'] = True
             generate_kwargs['cache_implementation'] = "static"
 
