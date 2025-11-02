@@ -2,4 +2,10 @@ MODEL_NAME=$1
 
 python run_local.py \
     --config-name $MODEL_NAME \
-    wandb.mode=offline
+    wandb.mode=online \
+    +model.use_gpu=1 \
+    +model.use_rag=0 \
+    +model.use_kv_cache=1 \
+    +model.speculative_decoding=0 \
+    +model.quantization=0 \
+    +model.use_flash_attention=0
