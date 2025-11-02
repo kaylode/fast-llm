@@ -3,15 +3,17 @@
 import os
 import os.path as osp
 
-import json
 import torch
 from .base import BaseMetric
 from transformers import AutoTokenizer, AutoModelForCausalLM
 from fastllm_evaluation.utilities import ResponseParser
 
 class JudgeModel(BaseMetric):
+    """
+    If use openai/gpt-oss-20b, https://cookbook.openai.com/articles/gpt-oss/run-transformers
+    """
 
-    JUDGE_PROMPT = """You are a strict and objective evaluator for a question-answering task.
+    SYSTEM_PROMPT = """You are a strict and objective evaluator for a question-answering task.
 Your job is to judge whether a candidate’s answer correctly answers the given question based only on the ground truth answer. Your response shold follow these instructions strictly:
 
 Instructions:
@@ -25,24 +27,24 @@ Instructions:
     "context": <compare the candidate answer with the ground truth answer and provide a brief explanation here>,
     "score": int (0 or 1) # 1 if correct, 0 if incorrect, no partial credit
 }}
-```
+```"""
 
-Here are the candidate’s answer and the ground truth answer:
+    JUDGE_PROMPT = """Here are the candidate’s answer and the ground truth answer:
 ```
 - Question: "{question_text}"
 - Ground Truth Answer: "{ground_truth_answer}"
 - Candidate Answer: "{candidate_answer}"
 ```
 
-Give your judgement and score following the JSON format above.
+Give your brief judgement and score following the JSON format above.
 """
 
-    def __init__(self, model_path, model_name, max_new_tokens:int=100):
-        self.model_path = model_path
+    def __init__(self, model_name, model_cache_dir, max_new_tokens:int=100, **kwargs):
+        self.model_path = model_cache_dir
         self.model_name = model_name
         self.max_new_tokens = max_new_tokens
         self.parser = ResponseParser()
-        self.get_model(model_path, model_name)
+        self.get_model(model_cache_dir, model_name)
 
     def __call__(self, predictions, targets, inputs, ids, *args, **kwargs):
         scores = []
@@ -83,13 +85,22 @@ Give your judgement and score following the JSON format above.
             candidate_answer=answer,
             ground_truth_answer=ground_truth
         )
- 
-        inputs = self.tokenizer.encode(prompt, padding=True, return_tensors='pt').to(self.model.device)
+        messages = [
+            {"role": "system", "content": self.SYSTEM_PROMPT},
+            {"role": "user", "content": prompt},
+        ]
 
-        attention_mask = torch.ones_like(inputs)
+        inputs = self.tokenizer.apply_chat_template(
+            messages,
+            add_generation_prompt=True,
+            return_tensors="pt",
+            return_dict=True,
+        ).to(self.model.device)
+    
+        # inputs = self.tokenizer.encode(prompt, padding=True, return_tensors='pt').to(self.model.device)
+        # attention_mask = torch.ones_like(inputs)
 
-        outputs = self.model.generate(inputs,
-                                      attention_mask=attention_mask,
+        outputs = self.model.generate(**inputs,
                                       max_new_tokens=self.max_new_tokens,
                                       pad_token_id= self.tokenizer.eos_token_id)
 

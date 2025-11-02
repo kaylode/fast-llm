@@ -53,7 +53,7 @@ Here are the candidate’s answer and the ground truth answer:
 Give your judgement and score following the JSON format above.
 """
 
-    def __init__(self, batch_size:int=32, max_new_tokens:int=100, temperature:float=0):
+    def __init__(self, batch_size:int=32, max_new_tokens:int=100, temperature:float=1.0, **kwargs):
         self.batch_size = batch_size
         self.max_new_tokens = max_new_tokens
         self.temperature = temperature
@@ -106,7 +106,7 @@ Give your judgement and score following the JSON format above.
             if parse_json:
                 try:
                     result = self.parser.parse_json(response)[0]
-                    result['score'] = result.get('score', 0)
+                    result['score'] = int(result.get('score', 0))
                     result['context'] = result.get('context', 'Error')
                     results.append(result)
                 except:

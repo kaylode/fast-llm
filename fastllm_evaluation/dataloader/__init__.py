@@ -1,1 +1,1 @@
-from .load_data import load_questions
+from .load_data import load_questions, load_benchmark_questions

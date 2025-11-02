@@ -12,7 +12,10 @@ def load_questions(name:str, num_samples: int = None):
             {'questionID': 2, 'question': 'Who wrote "1984"?'}
         ]
     elif name == 'sample':
-        file = pd.read_excel("data/sample/sample_questions.xlsx").to_json(orient='records')
+        file = pd.read_excel("data/sample/sample_questions.xlsx")
+        file['dataset_name'] = 'sample'
+        file = file[['dataset_name', 'questionID', 'question', 'answer']]
+        file = file.to_json(orient='records')
         questions = json.loads(file)
         
     elif name == 'llm-science':
@@ -25,6 +28,9 @@ def load_questions(name:str, num_samples: int = None):
             .str.cat(file['C'], sep='\nC. ')
             .str.cat(file['D'], sep='\nD. ')
         )
+        file['dataset_name'] = 'llm-science'
+        file = file.rename(columns={'ground_truth':'answer'})
+        file = file[['dataset_name', 'questionID', 'question', 'answer']]
         questions = json.loads(file.to_json(orient='records'))
     
     elif name == 'tiny_qa_benchmark':
@@ -34,9 +40,10 @@ def load_questions(name:str, num_samples: int = None):
         questions = []
         for i in range(len(data['text'])):
             questions.append({
+                'dataset_name': 'tiny_qa_benchmark',
                 'questionID': i,
                 'question': data['text'][i],
-                'ground_truth': data['metadata'][i]['context']
+                'answer': data['metadata'][i]['context']
             })
         
     elif name == 'georag_qa':
@@ -45,9 +52,10 @@ def load_questions(name:str, num_samples: int = None):
         questions = []
         for item in data:
             questions.append({
+                'dataset_name': 'georag_qa',
                 'questionID': item['idx'],
                 'question': item['question'],
-                'ground_truth': item['original_ground_truth']
+                'answer': item['original_ground_truth']
             })
 
     elif name == 'pop-qa':
@@ -56,9 +64,10 @@ def load_questions(name:str, num_samples: int = None):
         questions = []
         for item in data:
             questions.append({
+                'dataset_name': 'pop-qa',
                 'questionID': item['id'],
                 'question': item['question'],
-                'ground_truth': item['possible_answers']
+                'answer': item['possible_answers']
             })
 
     elif name == 'sat_history':
@@ -70,20 +79,101 @@ def load_questions(name:str, num_samples: int = None):
             .str.cat(file['C'], sep='\nC. ')
             .str.cat(file['D'], sep='\nD. ')
         )
+        file['dataset_name'] = 'sat_history'
         
         file = json.loads(file.to_json(orient='records'))
 
         questions = []
         for item in file:
             questions.append({
+                'dataset_name': 'sat_history',
                 'questionID': item['id'],
                 'question': item['question'],
-                'ground_truth': item['answer']
+                'answer': item['answer']
             })
     elif name == 'all':
         questions = []
-        for subset in ['sample', 'llm-science', 'tiny_qa_benchmark', 'georag_qa', 'pop-qa', 'sat_history']:
+        for subset in ['sample', 'tiny_qa_benchmark', 'sat_history', 'mmlu', 'world_history_1500']:
             questions.extend(load_questions(subset, num_samples=num_samples))
+    
+    elif name == 'squad':
+        dataset = datasets.load_dataset("squad", split="validation")
+        data = dataset.to_dict()
+
+        # dataset has context
+
+        questions = []
+        for i in range(len(data['question'])):
+            questions.append({
+                'dataset_name': 'squad',
+                'questionID': data['id'][i],
+                'question': data['question'][i],
+                'answer': 'or '.join(list(set(data['answers'][0]['text'])))
+            })
+
+    elif name == 'general-knowledge':
+        dataset = datasets.load_dataset("MuskumPillerum/General-Knowledge", 'default')
+        data = dataset['train'].to_dict()
+
+        questions = []
+        for i in range(len(data['Question'])):
+            questions.append({
+                'dataset_name': 'general-knowledge',
+                'questionID': i,
+                'question': data['Question'][i],
+                'answer': data['Answer'][i]
+            })
+
+    elif name == 'mmlu':
+        all_datasets = datasets.load_dataset("cais/mmlu", "all")
+
+        questions = []
+        for split in ['test', 'validation', 'dev', 'auxiliary_train']:
+            dataset = all_datasets[split]
+            data = dataset.to_dict()
+
+            for i in range(len(data['question'])):
+                subject = data['subject'][i]
+                if subject not in ['abstract_algebra', 'elementary_mathematics', 'high_school_european_history', 'high_school_geography','high_school_mathematics','prehistory']:
+                    continue
+
+                choices = data['choices'][i]
+                # add a,b,c,d to choces
+                choices = [f"{chr(97 + j).upper()}. {choice}" for j, choice in enumerate(choices)]
+                answer_idx = data['answer'][i]
+                answer_text = choices[answer_idx]
+                question = data['question'][i] + "\nChoose from list below: \n\t" + "\n\t".join(choices)
+                questions.append({
+                    'dataset_name': 'mmlu',
+                    'questionID': i,
+                    'question': question,
+                    'answer': answer_text
+                })
+    
+    elif name == 'world_history_1500':
+        all_datasets = datasets.load_dataset("nielsprovos/world-history-1500-qa")
+        data = all_datasets['train']['qa_pairs'][0]
+
+        questions = []
+        for i in range(len(data)):
+            questions.append({
+                'dataset_name': 'world_history_1500',
+                'questionID': i,
+                'question': data[i]['question'],
+                'answer': data[i]['answer']
+            })
+    
+    elif name == 'geography100000':
+        data = pd.read_csv('data/geography/geographydata_100000_expanded.csv')
+        questions = []
+        for i, row in data.iterrows():
+            questions.append({
+                'dataset_name': 'geography100000',
+                'questionID': i,
+                'question': row['Question'],
+                'answer': row['Answer']
+            })
+
     else:
         raise ValueError(f"Unknown question set name: {name}")
     
@@ -94,6 +184,11 @@ def load_questions(name:str, num_samples: int = None):
 
     return questions
 
+
+def load_benchmark_questions():
+    df = pd.read_csv('data/final/questions_0311.csv')
+    questions = df.to_dict(orient='records')
+    return questions
 
 if __name__ == "__main__":
 
