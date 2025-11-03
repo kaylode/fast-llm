@@ -2,3 +2,5 @@ torch
 transformers
 accelerate
 pandas
+gguf==0.17.1
+bitsandbytes

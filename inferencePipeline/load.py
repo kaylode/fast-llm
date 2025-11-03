@@ -9,16 +9,19 @@ os.environ["TOKENIZERS_PARALLELISM"] = "false"  # To prevent long warnings :)
 os.environ['MODEL_CACHE_DIR'] = os.environ.get('MODEL_CACHE_DIR', r'/app/models')
 os.environ['DEV'] = os.environ.get('DEV', '0')
 os.environ['MODEL_NAME'] = os.environ.get('MODEL_NAME', 'google/gemma-3-4b-it')
+os.environ['ASSISTANT_MODEL_NAME'] = os.environ.get('ASSISTANT_MODEL_NAME', 'google/gemma-3-1b-it')
 os.environ['USE_KV_CACHE'] = os.environ.get('USE_KV_CACHE', "0") #'STATIC'  # STATIC or DYNAMIC
 os.environ['USE_GPU'] = os.environ.get('USE_GPU', "0")  # '1' or '0'
 os.environ['MAX_NEW_TOKENS'] = os.environ.get('MAX_NEW_TOKENS', "100")  # '1' or '0'
 os.environ['SPECULATIVE_DECODING'] = os.environ.get('SPECULATIVE_DECODING', "0")  # '1' or '0'
-os.environ['QUANTIZATION'] = os.environ.get('QUANTIZATION', "0")  # '1' or '0'
-os.environ['USE_FLASH_ATTENTION'] = os.environ.get('USE_FLASH_ATTENTION', "0")  # '1' or '0'
+os.environ['QUANTIZATION'] = os.environ.get('QUANTIZATION', "0")  # '1' or '0' # pip install "bitsandbytes==0.48.2"
+os.environ['ATTENTION_TYPE'] = os.environ.get('ATTENTION_TYPE', "default")  # flash_attention_2, sdpa, eager  # pip install "flash-attn"
 os.environ['USE_RAG'] = os.environ.get('USE_RAG', "0")  # '1' or '0'
 os.environ['WARM_UP_INIT'] = os.environ.get('WARM_UP_INIT', "0")  # '1' or '0'
 os.environ['TORCH_COMPILE'] = os.environ.get('TORCH_COMPILE', "0")  # '1' or '0'
-os.environ['GGUF'] = os.environ.get('GGUF', "0")  # '1' or '0'
+os.environ['GGUF'] = os.environ.get('GGUF', "0")  # '1' or '0' # pip install "gguf==0.17.1"
+os.environ['MEMORY_EFFICIENT'] = os.environ.get('MEMORY_EFFICIENT', "0")
+os.environ['FUSE_LAYERS'] = os.environ.get('FUSE_LAYERS', "0")
 
 import json
 import torch
@@ -26,16 +29,38 @@ from transformers import AutoTokenizer, AutoModelForCausalLM
 from accelerate import Accelerator
 from transformers import BitsAndBytesConfig
 
+# Patch for missing activation function in some transformers versions -- Required for AWQ models
+from transformers import activations
+from transformers.activations import NewGELUActivation, GELUActivation
+
+try:
+    from transformers.activations import PytorchGELUTanh
+except ImportError:
+    from transformers.activations import GELUTanh
+    activations.PytorchGELUTanh = GELUTanh
+    PytorchGELUTanh = GELUTanh
+
 try:
     from inferencePipeline.retrieval import FAISSRetrieval
 except ImportError:
     os.environ['USE_RAG'] = "0"
+
+if os.environ['QUANTIZATION'] != '0':
+    try:
+        import subprocess
+        import sys
+        def install(package):
+            subprocess.check_call([sys.executable, "-m", "pip", "install", package])
+        install("bitsandbytes")
+    except:
+        os.environ['QUANTIZATION'] = '0'
 
 "gguf-0.17.1"
 GGUF_PATHS = {
     'google/gemma-3-4b-it': 'ggufs/gemma-3-4b-it-qat-Q4_0.gguf',
     'google/gemma-3-1b-it': 'ggufs/gemma-3-1b-it-Q4_0.gguf',
     'google/gemma-3-270m-it': 'ggufs/gemma-3-270m-it-Q8_0.gguf',
+    'Qwen/Qwen3-1.7B': 'ggufs/Qwen3-1.7B-Q3_K_M.gguf',
 }
 
 class MyModel:
@@ -99,9 +124,9 @@ Please provide a brief answer to the following question:
 
         if os.environ['WARM_UP_INIT'] == '1':
             print("Warming up the model...")
-            prompts =  "What is the capital of Ireland?",
+            prompt =  "What is the capital of Ireland?"
             for _ in range(2):
-                _ = self.model.generate(**self.tokenizer(prompts, return_tensors="pt").to(device), max_new_tokens=10)
+                a = self.get_answer(prompt)
 
         
         env_vars = {k:v for k,v in os.environ.items()}
@@ -136,14 +161,16 @@ Please provide a brief answer to the following question:
 
     def get_model(self):
         model_name = os.environ.get('MODEL_NAME', 'google/gemma-3-4b-it')
+        assistant_model_name = os.environ.get('ASSISTANT_MODEL_NAME', 'google/gemma-3-1b-it')
         cache_dir = os.environ.get('MODEL_CACHE_DIR', r'/app/models')
-  
+
         print(f"Loading model `{model_name}` from cache dir `{cache_dir}`")
         if 'DEV' in os.environ and os.environ['DEV'] == '1':
             model_name = os.path.join(cache_dir, model_name.split('/')[-1])
-            assistant_model_name = os.path.join(cache_dir, 'gemma-3-1b-it')
+            assistant_model_name = os.path.join(cache_dir, assistant_model_name.split('/')[-1])
             cache_dir = None
         
+        # 1. Setup tokenizer first
         tokenizer_dict = dict(
             pretrained_model_name_or_path=model_name,
             cache_dir=cache_dir
@@ -153,21 +180,36 @@ Please provide a brief answer to the following question:
             print(f"Using GGUF file at: {gguf_file_path}")
             tokenizer_dict['gguf_file'] = gguf_file_path
             
-        tokenizer = AutoTokenizer.from_pretrained(
-            **tokenizer_dict
-        )
+        tokenizer = AutoTokenizer.from_pretrained(**tokenizer_dict)
 
+        # 2. Setup model initialization kwargs
         model_init_kwargs = dict(
             pretrained_model_name_or_path=model_name,
             cache_dir=cache_dir,
             dtype=torch.bfloat16
         )
 
+        # 3. Set attention implementation BEFORE loading model
+
+        # In get_model method, update attention setup:
+        # 3. Set attention implementation BEFORE loading model
+        attention_type = os.environ['ATTENTION_TYPE']
+        if attention_type != "default":
+            if attention_type == "flash_attention_2":
+                model_init_kwargs['attn_implementation'] = "flash_attention_2"
+            elif attention_type == "sdpa" or attention_type == "1":
+                model_init_kwargs['attn_implementation'] = "sdpa"  # Scaled Dot Product Attention
+            elif attention_type == "eager":
+                model_init_kwargs['attn_implementation'] = "eager"
+
+
+        # 4. Handle device mapping
         if os.environ['USE_GPU'] == '1':
             model_init_kwargs['device_map'] = 'auto'
         else:
             model_init_kwargs['device_map'] = 'cpu'
         
+        # 5. Setup quantization config
         if os.environ['QUANTIZATION'] != '0':
             use_bits = int(os.environ['QUANTIZATION'])
             assert use_bits in [4, 8], "Only 4-bit and 8-bit quantization are supported"
@@ -183,30 +225,37 @@ Please provide a brief answer to the following question:
                     "load_in_8bit": True,
                     "llm_int8_enable_fp32_cpu_offload": True,
                 }
-            bnb_config = BitsAndBytesConfig(
-                **quantization_dict
-            )
+            bnb_config = BitsAndBytesConfig(**quantization_dict)
             model_init_kwargs['quantization_config'] = bnb_config
 
+        # 6. Handle GGUF
         if 'gguf_file' in tokenizer_dict:
             model_init_kwargs['gguf_file'] = tokenizer_dict['gguf_file']
             
+        # 7. Load the main model
         model = AutoModelForCausalLM.from_pretrained(**model_init_kwargs)
 
-        if os.environ['USE_FLASH_ATTENTION'] == '1':
-            model.set_attn_implementation("flash_attention_2")
+        # 8. Setup advanced KV cache configuration
+        cache_strategy = os.environ['USE_KV_CACHE'].lower()
+        if cache_strategy == "static" or cache_strategy == "1":
+            model.generation_config.cache_implementation = "static"
+            model.generation_config.max_cache_len = 4096
+        elif cache_strategy == "dynamic":
+            model.generation_config.cache_implementation = "dynamic"
+        elif cache_strategy == "sliding_window":
+            if hasattr(model.config, 'sliding_window'):
+                model.config.sliding_window = 2048
 
-        # if os.environ['USE_KV_CACHE'] != '0':
-        #     model.generation_config.cache_implementation = "static"
-        #     model.forward = torch.compile(model.forward, mode="reduce-overhead", fullgraph=True)
-
+        # 9. Handle speculative decoding - load assistant model
         if os.environ['SPECULATIVE_DECODING'] == '1':
             self.device = Accelerator().device
-
-            model = model.to(self.device)
+            if model.device != self.device:
+                model = model.to(self.device)
+                
             self.assistant_model = AutoModelForCausalLM.from_pretrained(
                 pretrained_model_name_or_path=assistant_model_name,
-                cache_dir=cache_dir
+                cache_dir=cache_dir,
+                dtype=torch.bfloat16
             ).to(self.device)
 
             self.assistant_tokenizer = AutoTokenizer.from_pretrained(
@@ -214,9 +263,38 @@ Please provide a brief answer to the following question:
                 cache_dir=cache_dir
             )
 
+        # 10. Apply torch.compile LAST (avoid conflicts with quantization)
         if os.environ['TORCH_COMPILE'] == '1':
-            model = torch.compile(model, mode="max-autotune", fullgraph=True)
-        # model = torch.compile(model, mode="reduce-overhead")
+            # Skip compile if using quantization as they can conflict
+            if os.environ['QUANTIZATION'] == '0':
+                model = torch.compile(model, mode="max-autotune", fullgraph=True)
+            else:
+                print("Warning: Skipping torch.compile due to quantization being enabled")
+
+        if os.environ['MEMORY_EFFICIENT'] == '1':
+            # Enable memory efficient attention
+            if hasattr(model.config, 'use_memory_efficient_attention'):
+                model.config.use_memory_efficient_attention = True
+            
+            # Clear cache periodically
+            if hasattr(torch.cuda, 'empty_cache'):
+                torch.cuda.empty_cache()
+
+        # 13. Layer fusion and inference optimizations
+        if os.environ['FUSE_LAYERS'] == '1':
+            try:
+                from torch.jit import freeze
+                model.eval()
+                # Fuse certain operations for inference
+                if hasattr(torch.nn.utils, 'fuse_conv_bn_eval'):
+                    torch.nn.utils.fuse_conv_bn_eval(model)
+            except Exception as e:
+                print(f"Layer fusion failed: {e}")
+
+        # 11. Layer fusion and inference optimizations
+        model.eval()
+        for param in model.parameters():
+            param.requires_grad = False
 
         self.model = model
         self.tokenizer = tokenizer
@@ -270,14 +348,12 @@ Please provide a brief answer to the following question:
             # do_sample=False
         )
 
-        if os.environ['USE_KV_CACHE'] == 'STATIC':
-            generate_kwargs['cache_implementation'] = "static"
-        elif os.environ['USE_KV_CACHE'] == '1':
-            generate_kwargs['use_cache'] = True
+
         if os.environ['SPECULATIVE_DECODING'] == '1':
             generate_kwargs['assistant_model'] = self.assistant_model
             generate_kwargs['assistant_tokenizer'] = self.assistant_tokenizer
             generate_kwargs['tokenizer'] = self.tokenizer
+            generate_kwargs['prompt_lookup_num_tokens'] = 5
 
         outputs = self.model.generate(**generate_kwargs)
 
