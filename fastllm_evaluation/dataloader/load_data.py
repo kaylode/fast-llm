@@ -91,9 +91,14 @@ def load_questions(name:str, num_samples: int = None):
                 'question': item['question'],
                 'answer': item['answer']
             })
+    elif name == 'benchmark':
+        questions = []
+        for subset in ['sample', 'simpleqa', 'tiny_qa_benchmark', 'sat_history', 'mmlu', 'world_history_1500', 'geography100000']:
+            questions.extend(load_questions(subset, num_samples=num_samples))
+
     elif name == 'all':
         questions = []
-        for subset in ['sample', 'tiny_qa_benchmark', 'sat_history', 'mmlu', 'world_history_1500']:
+        for subset in ['simpleqa', 'sample', 'squad', 'llm-science', 'georag_qa', 'pop-qa', 'general-knowledge','tiny_qa_benchmark', 'sat_history', 'mmlu', 'world_history_1500', 'geography100000']:
             questions.extend(load_questions(subset, num_samples=num_samples))
     
     elif name == 'squad':
@@ -108,7 +113,7 @@ def load_questions(name:str, num_samples: int = None):
                 'dataset_name': 'squad',
                 'questionID': data['id'][i],
                 'question': data['question'][i],
-                'answer': 'or '.join(list(set(data['answers'][0]['text'])))
+                'answer': " or ".join([f"'{text}'" for text in list(set(data['answers'][i]['text']))])
             })
 
     elif name == 'general-knowledge':
@@ -174,6 +179,18 @@ def load_questions(name:str, num_samples: int = None):
                 'answer': row['Answer']
             })
 
+    elif name == 'simpleqa':
+        data = pd.read_csv("data/simpleqa/simpleqa_verified.csv")
+        questions = []
+        for i, row in data.iterrows():
+            if row['topic'] in ['History', 'Geography', 'Science and technology']:
+                questions.append({
+                    'dataset_name': 'simpleqa',
+                    'questionID': row['original_index'],
+                    'question': row['problem'],
+                    'answer': row['answer']
+                })
+
     else:
         raise ValueError(f"Unknown question set name: {name}")
     
@@ -185,8 +202,15 @@ def load_questions(name:str, num_samples: int = None):
     return questions
 
 
-def load_benchmark_questions():
-    df = pd.read_csv('data/final/questions_0311.csv')
+def load_benchmark_questions(version: str = '0311'):
+    df = pd.read_csv(f'data/final/questions_{version}.csv')
+    questions = df.to_dict(orient='records')
+    return questions
+
+def load_latency_benchmark_questions(version: str = '0511'):
+    df = pd.read_csv(f'data/final/questions_{version}.csv')
+    # sample randomly 10 questions
+    df = df.sample(n=10, random_state=42).reset_index(drop=True)
     questions = df.to_dict(orient='records')
     return questions
 
