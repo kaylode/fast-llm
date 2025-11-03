@@ -15,29 +15,107 @@ os.environ['MAX_NEW_TOKENS'] = os.environ.get('MAX_NEW_TOKENS', "100")  # '1' or
 os.environ['SPECULATIVE_DECODING'] = os.environ.get('SPECULATIVE_DECODING', "0")  # '1' or '0'
 os.environ['QUANTIZATION'] = os.environ.get('QUANTIZATION', "0")  # '1' or '0'
 os.environ['USE_FLASH_ATTENTION'] = os.environ.get('USE_FLASH_ATTENTION', "0")  # '1' or '0'
+os.environ['USE_RAG'] = os.environ.get('USE_RAG', "0")  # '1' or '0'
+os.environ['WARM_UP_INIT'] = os.environ.get('WARM_UP_INIT', "0")  # '1' or '0'
+os.environ['TORCH_COMPILE'] = os.environ.get('TORCH_COMPILE', "0")  # '1' or '0'
+os.environ['GGUF'] = os.environ.get('GGUF', "0")  # '1' or '0'
 
+import json
 import torch
 from transformers import AutoTokenizer, AutoModelForCausalLM
 from accelerate import Accelerator
 from transformers import BitsAndBytesConfig
 
+try:
+    from inferencePipeline.retrieval import FAISSRetrieval
+except ImportError:
+    os.environ['USE_RAG'] = "0"
+
+"gguf-0.17.1"
+GGUF_PATHS = {
+    'google/gemma-3-4b-it': 'ggufs/gemma-3-4b-it-qat-Q4_0.gguf',
+    'google/gemma-3-1b-it': 'ggufs/gemma-3-1b-it-Q4_0.gguf',
+    'google/gemma-3-270m-it': 'ggufs/gemma-3-270m-it-Q8_0.gguf',
+}
+
 class MyModel:
     """
     https://huggingface.co/docs/transformers/main/en/llm_optims
     """
-    SYSTEM_PROMPT = "You are a helpful assistant that provides concise answers to questions."
+    # SYSTEM_PROMPT = "You are a helpful assistant that provides concise answers to questions."
+
+    SYSTEM_PROMPT="""You are a concise and accurate question-answering assistant.
+Your task is to answer the question directly and briefly, without providing any explanation or extra text.
+
+Instructions:
+
+- The question will be about math, geography, or history.
+- Always give a short, factual, and correct answer — no reasoning or justification.
+- If the question is multiple choice, respond only with the correct option letter or text.
+- If the question is math-related, you may reason briefly but then output the final numeric or symbolic answer.
+- Do not include phrases like “The answer is…”, just the answer itself.
+- Keep the response as short as possible"""
+
     PROMPT = 'Please provide a brief answer to the following question: {question}'
+
+    SYSTEM_PROMPT_RAG = """You are a concise and factual question-answering assistant.
+Your task is to answer questions based on the given context and your knowledge, providing a short and accurate answer only.
+
+Instructions:
+
+- Use the context only if it helps answer the question correctly.
+- If the context is irrelevant or empty, answer based on your factual knowledge.
+- The question will be about math, geography, or history.
+- Always give a brief, factual, and correct answer — no explanations, reasoning, or extra words.
+- If the question is multiple choice, reply only with the correct option letter or text.
+- For math questions, you may think through reasoning internally but output only the final numeric or symbolic answer.
+- Keep the response as short as possible. Your final output must be just the answer, nothing else."""
+
+    PROMPT_RAG = """Given the context as follows: 
+```
+{context}
+```
+
+Please provide a brief answer to the following question: 
+```
+{question}
+```"""
 
     def __init__(self):
         self.get_model()
+        self.counter = 0
+        self.total_time = 0
+
+        print("Available models in cache dir:")
+        print(os.listdir(os.environ['MODEL_CACHE_DIR']))
+        device = "cuda" if os.environ['USE_GPU'] == '1' else 'cpu'
+
+        if os.environ['USE_RAG'] == '1':
+            self.topk = 5
+            self.retriever = FAISSRetrieval(
+                embedding_model_name='sentence-transformers/all-MiniLM-L12-v2', 
+                device=device
+            )
+
+        if os.environ['WARM_UP_INIT'] == '1':
+            print("Warming up the model...")
+            prompts =  "What is the capital of Ireland?",
+            for _ in range(2):
+                _ = self.model.generate(**self.tokenizer(prompts, return_tensors="pt").to(device), max_new_tokens=10)
+
+        
+        env_vars = {k:v for k,v in os.environ.items()}
+        print(json.dumps(env_vars, indent=4))
 
     def __call__(self, questions):
         answers = []
         for q in questions:
+            self.counter += 1
             try:
                 start_time = time.perf_counter() 
                 a = self.get_answer(q['question'])
                 elapsed_time = time.perf_counter()- start_time
+                self.total_time += elapsed_time
 
                 res = {'questionID': q['questionID'], 'answer': a}
                 if os.environ.get('DEV', '0') == '1':
@@ -52,6 +130,7 @@ class MyModel:
                     res['time_elapsed'] = None
                     res['num_generated_tokens'] = None
                     res['tokens_per_second'] = None
+                raise Exception() # for debugging
             answers.append(res)
         return answers
 
@@ -59,13 +138,24 @@ class MyModel:
         model_name = os.environ.get('MODEL_NAME', 'google/gemma-3-4b-it')
         cache_dir = os.environ.get('MODEL_CACHE_DIR', r'/app/models')
   
+        print(f"Loading model `{model_name}` from cache dir `{cache_dir}`")
         if 'DEV' in os.environ and os.environ['DEV'] == '1':
             model_name = os.path.join(cache_dir, model_name.split('/')[-1])
+            assistant_model_name = os.path.join(cache_dir, 'gemma-3-1b-it')
             cache_dir = None
         
-        print(f"Loading model `{model_name}` from cache dir `{cache_dir}`")
-        tokenizer = AutoTokenizer.from_pretrained(pretrained_model_name_or_path=model_name,
-                                                  cache_dir=cache_dir)
+        tokenizer_dict = dict(
+            pretrained_model_name_or_path=model_name,
+            cache_dir=cache_dir
+        )
+        if os.environ['GGUF'] == '1' and model_name in GGUF_PATHS:
+            gguf_file_path = GGUF_PATHS[model_name]
+            print(f"Using GGUF file at: {gguf_file_path}")
+            tokenizer_dict['gguf_file'] = gguf_file_path
+            
+        tokenizer = AutoTokenizer.from_pretrained(
+            **tokenizer_dict
+        )
 
         model_init_kwargs = dict(
             pretrained_model_name_or_path=model_name,
@@ -81,23 +171,26 @@ class MyModel:
         if os.environ['QUANTIZATION'] != '0':
             use_bits = int(os.environ['QUANTIZATION'])
             assert use_bits in [4, 8], "Only 4-bit and 8-bit quantization are supported"
-            print(f"Using {use_bits}-bit quantization for model")
             quantization_dict = {}
             if use_bits == 4:
-                quantization_dict = {
+                quantization_dict = {   
                     "load_in_4bit": True,
                     "bnb_4bit_quant_type": "nf4",
                     "bnb_4bit_compute_type": torch.bfloat16
                 }
             elif use_bits == 8:
                 quantization_dict = {
-                    "load_in_8bit": True
+                    "load_in_8bit": True,
+                    "llm_int8_enable_fp32_cpu_offload": True,
                 }
             bnb_config = BitsAndBytesConfig(
                 **quantization_dict
             )
             model_init_kwargs['quantization_config'] = bnb_config
 
+        if 'gguf_file' in tokenizer_dict:
+            model_init_kwargs['gguf_file'] = tokenizer_dict['gguf_file']
+            
         model = AutoModelForCausalLM.from_pretrained(**model_init_kwargs)
 
         if os.environ['USE_FLASH_ATTENTION'] == '1':
@@ -111,53 +204,93 @@ class MyModel:
             self.device = Accelerator().device
 
             model = model.to(self.device)
-            assistant_model_name = os.path.join(cache_dir, 'google-gemma-3-270m-it')
-            self.assistant_model = AutoModelForCausalLM.from_pretrained(assistant_model_name).to(self.device)
+            self.assistant_model = AutoModelForCausalLM.from_pretrained(
+                pretrained_model_name_or_path=assistant_model_name,
+                cache_dir=cache_dir
+            ).to(self.device)
+
+            self.assistant_tokenizer = AutoTokenizer.from_pretrained(
+                pretrained_model_name_or_path=assistant_model_name,
+                cache_dir=cache_dir
+            )
+
+        if os.environ['TORCH_COMPILE'] == '1':
+            model = torch.compile(model, mode="max-autotune", fullgraph=True)
+        # model = torch.compile(model, mode="reduce-overhead")
 
         self.model = model
         self.tokenizer = tokenizer
 
     def get_answer(self, question):
-        prompt = self.PROMPT.format(question=question)
 
-        messages = [
-            {"role": "system", "content": self.SYSTEM_PROMPT},
-            {"role": "user", "content": prompt},
-        ]
+        if os.environ['USE_RAG'] == '1':
+            context = self.retriever.retrieve(query=question, top_k=self.topk)
+            prompt = self.PROMPT_RAG.format(question=question, context=context.text.str.cat(sep="\n"))
+            messages = [
+                {"role": "system", "content": self.SYSTEM_PROMPT_RAG},
+                {"role": "user", "content": prompt},
+            ]
+        else:
+            prompt = self.PROMPT.format(question=question)
+            messages = [
+                {"role": "system", "content": self.SYSTEM_PROMPT},
+                {"role": "user", "content": prompt},
+            ]
 
-        inputs = self.tokenizer.apply_chat_template(
-            messages,
+        chat_template_dict = dict(
             add_generation_prompt=True,
             return_tensors="pt",
             return_dict=True,
+        )
+
+        if os.environ['MODEL_NAME'].lower().startswith('qwen'):
+            # disable qwen thinking to speed up inference
+            chat_template_dict['enable_thinking'] = False
+
+        inputs = self.tokenizer.apply_chat_template(
+            messages,
+            **chat_template_dict
         ).to(self.model.device)
  
         # inputs = self.tokenizer.encode(prompt, padding=True, return_tensors='pt').to(self.model.device)
         # attention_mask = torch.ones_like(inputs)
-
+        """
+        https://docs.unsloth.ai/models/gemma-3-how-to-run-and-fine-tune
+        0 (lowest quality, fastest speed) < S < M < L (highest quality, slowest speed).
+        """
         generate_kwargs = dict(
             **inputs,
             max_new_tokens=int(os.environ['MAX_NEW_TOKENS']),
             pad_token_id= self.tokenizer.eos_token_id,
             temperature=1.0,
-            do_sample=False
+            top_k=64,
+            top_p=.95,
+            min_p=0.0,
+            repetition_penalty=1.0,
+            # do_sample=False
         )
 
         if os.environ['USE_KV_CACHE'] == 'STATIC':
-            print("Using STATIC KV Cache for generation")
             generate_kwargs['cache_implementation'] = "static"
         elif os.environ['USE_KV_CACHE'] == '1':
-            print("Using DYNAMIC KV Cache for generation")
             generate_kwargs['use_cache'] = True
         if os.environ['SPECULATIVE_DECODING'] == '1':
-            print("Using SPECULATIVE DECODING for generation")
             generate_kwargs['assistant_model'] = self.assistant_model
+            generate_kwargs['assistant_tokenizer'] = self.assistant_tokenizer
+            generate_kwargs['tokenizer'] = self.tokenizer
 
         outputs = self.model.generate(**generate_kwargs)
 
         answer = self.tokenizer.decode(outputs[0][len(inputs[0]):], skip_special_tokens=True)
 
         return answer.strip().replace('\n', ' ')
+
+    def __del__(self):
+        try:
+            print(f"Total questions processed: {self.counter}")
+            print(f"Total processing time: {self.total_time:.2f} seconds")
+        except:
+            pass
 
 
 def loadPipeline():
