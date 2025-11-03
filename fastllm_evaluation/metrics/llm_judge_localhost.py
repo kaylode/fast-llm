@@ -106,7 +106,7 @@ Give your judgement and score following the JSON format above.
             if parse_json:
                 try:
                     result = self.parser.parse_json(response)[0]
-                    result['score'] = int(result.get('score', 0))
+                    result['score'] = min(1, int(result.get('score', 0)))
                     result['context'] = result.get('context', 'Error')
                     results.append(result)
                 except:
