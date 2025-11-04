@@ -1,0 +1,381 @@
+import os
+import time
+os.environ['TF_ENABLE_ONEDNN_OPTS'] = '0'
+os.environ['HF_HUB_OFFLINE'] = '1'
+os.environ['TRANSFORMERS_OFFLINE'] = '1'
+os.environ["TOKENIZERS_PARALLELISM"] = "false"  # To prevent long warnings :)
+## Adjust these when submitting to leaderboard
+## During local testing, these can be overriden by setting in the .env file
+os.environ['MODEL_CACHE_DIR'] = r'/app/models'
+os.environ['DEV'] = os.environ.get('DEV', '0')  # '1' or '0'
+os.environ['MODEL_NAME'] = 'google/gemma-3-4b-it'
+os.environ['ASSISTANT_MODEL_NAME'] = 'google/gemma-3-1b-it'
+os.environ['USE_KV_CACHE'] = "DYNAMIC" #'STATIC'  # STATIC or DYNAMIC
+os.environ['USE_GPU'] = "0"  # '1' or '0'
+os.environ['MAX_NEW_TOKENS'] = "100"  # '1' or '0'
+os.environ['SPECULATIVE_DECODING'] = "1"  # '1' or '0'
+os.environ['QUANTIZATION'] = "0"  # '1' or '0'
+os.environ['ATTENTION_TYPE'] = "sdpa"  # flash_attention_2, sdpa, eager
+os.environ['USE_RAG'] = "0"  # '1' or '0'
+os.environ['WARM_UP_INIT'] = "1"  # '1' or '0'
+os.environ['TORCH_COMPILE'] = "1"  # '1' or '0'
+os.environ['GGUF'] = "0"  # '1' or '0'
+os.environ['MEMORY_EFFICIENT'] = "1"
+os.environ['FUSE_LAYERS'] = "1"
+
+import json
+import torch
+from transformers import AutoTokenizer, AutoModelForCausalLM
+from accelerate import Accelerator
+from transformers import BitsAndBytesConfig
+
+# Patch for missing activation function in some transformers versions -- Required for AWQ models
+from transformers import activations
+
+try:
+    from transformers.activations import NewGELUActivation, GELUActivation
+    from transformers.activations import PytorchGELUTanh
+except ImportError:
+    from transformers.activations import GELUTanh
+    activations.PytorchGELUTanh = GELUTanh
+    PytorchGELUTanh = GELUTanh
+
+try:
+    from inferencePipeline.retrieval import FAISSRetrieval
+except ImportError:
+    os.environ['USE_RAG'] = "0"
+
+# see the directories
+import glob
+directories = glob.glob('**/', recursive=True)
+for directory in directories:
+    print(directory)
+
+
+"gguf-0.17.1"
+GGUF_PATHS = {
+    'google/gemma-3-4b-it': 'ggufs/gemma-3-4b-it-qat-Q4_0.gguf',
+    'google/gemma-3-1b-it': 'ggufs/gemma-3-1b-it-Q4_0.gguf',
+    'google/gemma-3-270m-it': 'ggufs/gemma-3-270m-it-Q8_0.gguf',
+}
+
+class MyModel:
+    """
+    https://huggingface.co/docs/transformers/main/en/llm_optims
+    """
+    # SYSTEM_PROMPT = "You are a helpful assistant that provides concise answers to questions."
+
+    SYSTEM_PROMPT="""You are a concise and accurate question-answering assistant.
+Your task is to answer the question directly and briefly, without providing any explanation or extra text.
+
+Instructions:
+
+- The question will be about math, geography, or history.
+- Always give a short, factual, and correct answer — no reasoning or justification.
+- If the question is multiple choice, respond only with the correct option letter or text.
+- If the question is math-related, you may reason briefly but then output the final numeric or symbolic answer.
+- Do not include phrases like “The answer is…”, just the answer itself.
+- Keep the response as short as possible"""
+
+    PROMPT = 'Please provide a brief answer to the following question: {question}'
+
+    SYSTEM_PROMPT_RAG = """You are a concise and factual question-answering assistant.
+Your task is to answer questions based on the given context and your knowledge, providing a short and accurate answer only.
+
+Instructions:
+
+- Use the context only if it helps answer the question correctly.
+- If the context is irrelevant or empty, answer based on your factual knowledge.
+- The question will be about math, geography, or history.
+- Always give a brief, factual, and correct answer — no explanations, reasoning, or extra words.
+- If the question is multiple choice, reply only with the correct option letter or text.
+- For math questions, you may think through reasoning internally but output only the final numeric or symbolic answer.
+- Keep the response as short as possible. Your final output must be just the answer, nothing else."""
+
+    PROMPT_RAG = """Given the context as follows: 
+```
+{context}
+```
+
+Please provide a brief answer to the following question: 
+```
+{question}
+```"""
+
+    def __init__(self):
+        self.get_model()
+        self.counter = 0
+        self.total_time = 0
+
+        print("Available models in cache dir:")
+        print(os.listdir(os.environ['MODEL_CACHE_DIR']))
+        device = "cuda" if os.environ['USE_GPU'] == '1' else 'cpu'
+
+        if os.environ['USE_RAG'] == '1':
+            self.topk = 5
+            self.retriever = FAISSRetrieval(
+                embedding_model_name='sentence-transformers/all-MiniLM-L12-v2', 
+                device=device
+            )
+
+        if os.environ['WARM_UP_INIT'] == '1':
+            print("Warming up the model...")
+            prompt =  "What is the capital of Ireland?"
+            for _ in range(2):
+                a = self.get_answer(prompt)
+
+        
+        env_vars = {k:v for k,v in os.environ.items()}
+        print(json.dumps(env_vars, indent=4))
+
+    def __call__(self, questions):
+        answers = []
+        for q in questions:
+            self.counter += 1
+            try:
+                start_time = time.perf_counter() 
+                a = self.get_answer(q['question'])
+                elapsed_time = time.perf_counter()- start_time
+                self.total_time += elapsed_time
+
+                res = {'questionID': q['questionID'], 'answer': a}
+                if os.environ.get('DEV', '0') == '1':
+                    res['time_elapsed'] = elapsed_time
+                    res['num_generated_tokens'] = len(a.split())
+                    res['tokens_per_second'] = len(a.split()) /elapsed_time # tokens per second
+            except KeyboardInterrupt:
+                raise KeyboardInterrupt
+            except Exception as e:
+                res = {'questionID': q['questionID'], 'answer': ''}
+                if os.environ.get('DEV', '0') == '1':
+                    res['time_elapsed'] = None
+                    res['num_generated_tokens'] = None
+                    res['tokens_per_second'] = None
+                raise Exception(f"Error occurred: {e}")  # for debugging
+            answers.append(res)
+        return answers
+
+    def get_model(self):
+        model_name = os.environ.get('MODEL_NAME', 'google/gemma-3-4b-it')
+        assistant_model_name = os.environ.get('ASSISTANT_MODEL_NAME', 'google/gemma-3-1b-it')
+        cache_dir = os.environ.get('MODEL_CACHE_DIR', r'/app/models')
+
+        print(f"Loading model `{model_name}` from cache dir `{cache_dir}`")
+        if 'DEV' in os.environ and os.environ['DEV'] == '1':
+            model_name = os.path.join(cache_dir, model_name.split('/')[-1])
+            assistant_model_name = os.path.join(cache_dir, assistant_model_name.split('/')[-1])
+            cache_dir = None
+        
+        # 1. Setup tokenizer first
+        tokenizer_dict = dict(
+            pretrained_model_name_or_path=model_name,
+            cache_dir=cache_dir
+        )
+        if os.environ['GGUF'] == '1' and model_name in GGUF_PATHS:
+            gguf_file_path = GGUF_PATHS[model_name]
+            print(f"Using GGUF file at: {gguf_file_path}")
+            tokenizer_dict['gguf_file'] = gguf_file_path
+            
+        tokenizer = AutoTokenizer.from_pretrained(**tokenizer_dict)
+
+        # 2. Setup model initialization kwargs
+        model_init_kwargs = dict(
+            pretrained_model_name_or_path=model_name,
+            cache_dir=cache_dir,
+            dtype=torch.bfloat16
+        )
+
+        # 3. Set attention implementation BEFORE loading model
+
+        # In get_model method, update attention setup:
+        # 3. Set attention implementation BEFORE loading model
+        attention_type = os.environ['ATTENTION_TYPE']
+        if attention_type != "default":
+            if attention_type == "flash_attention_2":
+                model_init_kwargs['attn_implementation'] = "flash_attention_2"
+            elif attention_type == "sdpa" or attention_type == "1":
+                model_init_kwargs['attn_implementation'] = "sdpa"  # Scaled Dot Product Attention
+            elif attention_type == "eager":
+                model_init_kwargs['attn_implementation'] = "eager"
+
+
+        # 4. Handle device mapping
+        if os.environ['USE_GPU'] == '1':
+            model_init_kwargs['device_map'] = 'auto'
+        else:
+            model_init_kwargs['device_map'] = 'cpu'
+        
+        # 5. Setup quantization config
+        if os.environ['QUANTIZATION'] != '0':
+            use_bits = int(os.environ['QUANTIZATION'])
+            assert use_bits in [4, 8], "Only 4-bit and 8-bit quantization are supported"
+            quantization_dict = {}
+            if use_bits == 4:
+                quantization_dict = {   
+                    "load_in_4bit": True,
+                    "bnb_4bit_quant_type": "nf4",
+                    "bnb_4bit_compute_type": torch.bfloat16
+                }
+            elif use_bits == 8:
+                quantization_dict = {
+                    "load_in_8bit": True,
+                    "llm_int8_enable_fp32_cpu_offload": True,
+                }
+            bnb_config = BitsAndBytesConfig(**quantization_dict)
+            model_init_kwargs['quantization_config'] = bnb_config
+
+        # 6. Handle GGUF
+        if 'gguf_file' in tokenizer_dict:
+            model_init_kwargs['gguf_file'] = tokenizer_dict['gguf_file']
+            
+        # 7. Load the main model
+        model = AutoModelForCausalLM.from_pretrained(**model_init_kwargs)
+
+        # 8. Setup advanced KV cache configuration
+        cache_strategy = os.environ['USE_KV_CACHE'].lower()
+        if cache_strategy == "static" or cache_strategy == "1":
+            model.generation_config.cache_implementation = "static"
+            model.generation_config.max_cache_len = 4096
+        elif cache_strategy == "dynamic":
+            model.generation_config.cache_implementation = "dynamic"
+        elif cache_strategy == "sliding_window":
+            if hasattr(model.config, 'sliding_window'):
+                model.config.sliding_window = 2048
+
+        # 9. Handle speculative decoding - load assistant model
+        if os.environ['SPECULATIVE_DECODING'] == '1':
+            self.device = Accelerator().device
+            if model.device != self.device:
+                model = model.to(self.device)
+                
+            self.assistant_model = AutoModelForCausalLM.from_pretrained(
+                pretrained_model_name_or_path=assistant_model_name,
+                cache_dir=cache_dir,
+                dtype=torch.bfloat16
+            ).to(self.device)
+
+            self.assistant_tokenizer = AutoTokenizer.from_pretrained(
+                pretrained_model_name_or_path=assistant_model_name,
+                cache_dir=cache_dir
+            )
+
+        # 10. Apply torch.compile LAST (avoid conflicts with quantization)
+        if os.environ['TORCH_COMPILE'] == '1':
+            # Skip compile if using quantization as they can conflict
+            if os.environ['QUANTIZATION'] == '0':
+                model = torch.compile(model, mode="max-autotune", fullgraph=True)
+            else:
+                print("Warning: Skipping torch.compile due to quantization being enabled")
+
+        if os.environ['MEMORY_EFFICIENT'] == '1':
+            # Enable memory efficient attention
+            if hasattr(model.config, 'use_memory_efficient_attention'):
+                model.config.use_memory_efficient_attention = True
+            
+            # Clear cache periodically
+            if hasattr(torch.cuda, 'empty_cache'):
+                torch.cuda.empty_cache()
+
+        # 13. Layer fusion and inference optimizations
+        if os.environ['FUSE_LAYERS'] == '1':
+            try:
+                from torch.jit import freeze
+                model.eval()
+                # Fuse certain operations for inference
+                if hasattr(torch.nn.utils, 'fuse_conv_bn_eval'):
+                    torch.nn.utils.fuse_conv_bn_eval(model)
+            except Exception as e:
+                print(f"Layer fusion failed: {e}")
+
+        # 11. Layer fusion and inference optimizations
+        model.eval()
+        for param in model.parameters():
+            param.requires_grad = False
+
+        self.model = model
+        self.tokenizer = tokenizer
+
+    def get_answer(self, question):
+
+        if os.environ['USE_RAG'] == '1':
+            context = self.retriever.retrieve(query=question, top_k=self.topk)
+            prompt = self.PROMPT_RAG.format(question=question, context=context.text.str.cat(sep="\n"))
+            messages = [
+                {"role": "system", "content": self.SYSTEM_PROMPT_RAG},
+                {"role": "user", "content": prompt},
+            ]
+        else:
+            prompt = self.PROMPT.format(question=question)
+            messages = [
+                {"role": "system", "content": self.SYSTEM_PROMPT},
+                {"role": "user", "content": prompt},
+            ]
+
+        chat_template_dict = dict(
+            add_generation_prompt=True,
+            return_tensors="pt",
+            return_dict=True,
+        )
+
+        if os.environ['MODEL_NAME'].lower().startswith('qwen'):
+            # disable qwen thinking to speed up inference
+            chat_template_dict['enable_thinking'] = False
+
+        inputs = self.tokenizer.apply_chat_template(
+            messages,
+            **chat_template_dict
+        ).to(self.model.device)
+ 
+        # inputs = self.tokenizer.encode(prompt, padding=True, return_tensors='pt').to(self.model.device)
+        # attention_mask = torch.ones_like(inputs)
+        """
+        https://docs.unsloth.ai/models/gemma-3-how-to-run-and-fine-tune
+        0 (lowest quality, fastest speed) < S < M < L (highest quality, slowest speed).
+        """
+        generate_kwargs = dict(
+            **inputs,
+            max_new_tokens=int(os.environ['MAX_NEW_TOKENS']),
+            pad_token_id= self.tokenizer.eos_token_id,
+            temperature=1.0,
+            top_k=64,
+            top_p=.95,
+            min_p=0.0,
+            repetition_penalty=1.0,
+            # do_sample=False
+        )
+
+
+        if os.environ['SPECULATIVE_DECODING'] == '1':
+            generate_kwargs['assistant_model'] = self.assistant_model
+            generate_kwargs['assistant_tokenizer'] = self.assistant_tokenizer
+            generate_kwargs['tokenizer'] = self.tokenizer
+            generate_kwargs['prompt_lookup_num_tokens'] = 5
+
+        outputs = self.model.generate(**generate_kwargs)
+
+        answer = self.tokenizer.decode(outputs[0][len(inputs[0]):], skip_special_tokens=True)
+
+        return answer.strip().replace('\n', ' ')
+
+    def __del__(self):
+        try:
+            print(f"Total questions processed: {self.counter}")
+            print(f"Total processing time: {self.total_time:.2f} seconds")
+        except:
+            pass
+
+
+def loadPipeline():
+    return MyModel()
+
+
+if __name__ == '__main__':
+
+    pipeline = loadPipeline()
+
+    questions = [{'questionID': 123, 'question': 'what is the capital of Ireland?'}, 
+                 {'questionID': 456, 'question': 'what is the capital of Italy?'}]
+
+    answers = pipeline(questions)
+
+    print(answers)
