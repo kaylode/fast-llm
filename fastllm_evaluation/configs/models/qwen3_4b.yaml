@@ -1,0 +1,16 @@
+defaults:
+  - ../base/base@_here_
+  - _self_
+
+model:
+  name: Qwen/Qwen3-4B
+  max_new_tokens: 100
+
+# - embeddinggemma-300m            
+# - gemma-3-1b-it                  
+# - Qwen3-0.6B
+# - gemma-3-270m-it                
+# - Qwen3-1.7B
+# - gemma-3-4b-it                  
+# - Qwen3-4B
+# - Qwen3-Embedding-0.6B
