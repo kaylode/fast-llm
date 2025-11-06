@@ -9,15 +9,15 @@ from omegaconf import OmegaConf, DictConfig
 from dotenv import load_dotenv
 load_dotenv()
 
-# from submissions.submission1030.load import loadPipeline
 from inferencePipeline import loadPipeline
 from fastllm_evaluation.metrics import MetricEvaluation
 from fastllm_evaluation.dataloader import load_benchmark_questions, load_latency_benchmark_questions
 from fastllm_evaluation.utilities import seed_everything
 
 version = '0511'
-mode = f'latency-{version}'
-# mode = f'benchmark-{version}'
+NUM_SAMPLES = None
+mode = f'latency-benchmark'
+# mode = f'benchmark-{version}-gguf'
 # mode = 'submission'
 
 if mode.startswith('latency'):
@@ -55,7 +55,7 @@ def run_evaluation(args: DictConfig):
     if 'use_kv_cache' in args.model and str(args.model.use_kv_cache) != '0':
         os.environ['USE_KV_CACHE'] = str(args.model.use_kv_cache)
         tags.append(f"KV_CACHE:{str(args.model.use_kv_cache)}")
-        exp_name += f"-KVCache"
+        exp_name += f"-KVCache{str(args.model.use_kv_cache)}"
     if 'use_rag' in args.model and str(args.model.use_rag) != '0':
         os.environ['USE_RAG'] = str(args.model.use_rag)
         tags.append(f"RAG:{str(args.model.use_rag)}")
@@ -67,13 +67,18 @@ def run_evaluation(args: DictConfig):
         os.environ['SPECULATIVE_DECODING'] = str(args.model.speculative_decoding)
         tags.append(f"SPEC_DECODING:{str(args.model.speculative_decoding)}")
         exp_name += f"-Speculative"
+        if 'assistant_model_name' in args.model and str(args.model.assistant_model_name) != '0':
+            os.environ['ASSISTANT_MODEL_NAME'] = str(args.model.assistant_model_name)
+            tags.append(f"ASSISTANT_MODEL:{str(args.model.assistant_model_name)}")
+            exp_name += f"-Assistant-{args.model.assistant_model_name.replace('/', '-')}"
+
     if 'quantization' in args.model and str(args.model.quantization) != '0':
         os.environ['QUANTIZATION'] = str(args.model.quantization)
         exp_name += f"-Quantized{args.model.quantization}"
         tags.append(f"QUANTIZATION:{str(args.model.quantization)}")
     if 'attention_type' in args.model and str(args.model.attention_type) != '0':
         os.environ['ATTENTION_TYPE'] = str(args.model.attention_type)
-        exp_name += f"-FlashAttn"
+        exp_name += f"-Attn{args.model.attention_type}"
         tags.append(f"ATTENTION_TYPE:{str(args.model.attention_type)}")
     if 'warm_up_init' in args.model and str(args.model.warm_up_init) != '0':
         os.environ['WARM_UP_INIT'] = str(args.model.warm_up_init)
@@ -96,10 +101,25 @@ def run_evaluation(args: DictConfig):
         exp_name += f"-FuseLayers"
         tags.append(f"FUSE_LAYERS:{str(args.model.fuse_layers)}")
 
+    if 'batch_size' in args.model and str(args.model.batch_size) not in ['0', '1']:
+        os.environ['BATCH_SIZE'] = str(args.model.batch_size)
+        exp_name += f"-BatchSize{args.model.batch_size}"
+        tags.append(f"BATCH_SIZE:{str(args.model.batch_size)}")
 
     print("Loading pipeline")
     pipeline = loadPipeline()
-    questions = load_benchmark_questions(version=version)
+
+    if mode.startswith('latency'):
+        # Long-answer questions for latency benchmark
+        questions = [
+            {'questionID': 1, 'question': 'Explain the theory of relativity in simple terms.'},
+            {'questionID': 2, 'question': 'What are the main differences between Python and Java?'},
+            {'questionID': 3, 'question': 'How does photosynthesis work in plants?'},
+            {'questionID': 4, 'question': 'What is the significance of the Mona Lisa painting?'},
+        ]
+        questions *= 8  # Duplicate to increase number of samples
+    else:
+        questions = load_benchmark_questions(version=version, num_samples=NUM_SAMPLES)
 
     result_folder = os.path.join(args.globals.result_folder, mode, exp_name)
     i = 1
@@ -135,55 +155,56 @@ def run_evaluation(args: DictConfig):
     start_time = time.perf_counter() 
     answers = pipeline(questions)
     elapsed_time = time.perf_counter()- start_time
-
-    questions_answers_pairs = []
-    for q, a in zip(questions, answers):
-        questions_answers_pairs.append({
-            'dataset_name': q.get('dataset_name', 'unknown'),
-            'questionID': q['questionID'],
-            'question': q['question'],
-            'ground_truth': q.get('ground_truth', q.get('answer', '')),
-            'answer': a['answer'],
-            'tokens_per_second': a['tokens_per_second']
-        })
-
-    # json.dump(questions_answers_pairs, open(f'{result_folder}/inference_output.json', 'w'), indent=4)
-
-    print(questions_answers_pairs)
     print(f'Total inference time: {elapsed_time:.2f} seconds')
 
-    evaluator = MetricEvaluation(
-        judge_model_name=args.judge_model.name,
-        judge_model_kwargs=args.judge_model.get('kwargs', {})
-    )
-    results = evaluator(questions_answers_pairs)
+    if not mode.startswith('latency'):
+        questions_answers_pairs = []
+        for q, a in zip(questions, answers):
+            questions_answers_pairs.append({
+                'dataset_name': q.get('dataset_name', 'unknown'),
+                'questionID': q['questionID'],
+                'question': q['question'],
+                'ground_truth': q.get('ground_truth', q.get('answer', '')),
+                'answer': a['answer'],
+                'tokens_per_second': a['tokens_per_second']
+            })
 
-    score_per_datasets ={}
-    for score_dict, item in zip(results['detail'], questions_answers_pairs):
-        dataset_name = item.get('dataset_name', 'unknown')
-        if dataset_name not in score_per_datasets:
-            score_per_datasets[dataset_name] = {
-                'total': 0,
-                'count': 0
-            }
-        score_per_datasets[dataset_name]['total'] += score_dict.get('score', 0)
-        score_per_datasets[dataset_name]['count'] += 1
-    for dataset_name in score_per_datasets:
-        total = score_per_datasets[dataset_name]['total']
-        count = score_per_datasets[dataset_name]['count']
-        score_per_datasets[dataset_name] = total / count if count > 0 else 0.0
-    results['score_per_datasets'] = score_per_datasets
+        print(questions_answers_pairs)
+        
+        evaluator = MetricEvaluation(
+            judge_model_name=args.judge_model.name,
+            judge_model_kwargs=args.judge_model.get('kwargs', {})
+        )
+        results = evaluator(questions_answers_pairs)
 
-    results['num_samples'] = len(questions_answers_pairs)
+        score_per_datasets ={}
+        for score_dict, item in zip(results['detail'], questions_answers_pairs):
+            dataset_name = item.get('dataset_name', 'unknown')
+            if dataset_name not in score_per_datasets:
+                score_per_datasets[dataset_name] = {
+                    'total': 0,
+                    'count': 0
+                }
+            score_per_datasets[dataset_name]['total'] += score_dict.get('score', 0)
+            score_per_datasets[dataset_name]['count'] += 1
+        for dataset_name in score_per_datasets:
+            total = score_per_datasets[dataset_name]['total']
+            count = score_per_datasets[dataset_name]['count']
+            score_per_datasets[dataset_name] = total / count if count > 0 else 0.0
+        results['score_per_datasets'] = score_per_datasets
+    else:
+        results = {}
+
+    results['num_samples'] = len(answers)
     results['execution_time'] = elapsed_time
-    results['execution_time_per_sample'] = elapsed_time / len(questions_answers_pairs)
+    results['execution_time_per_sample'] = elapsed_time / len(answers)
     results['avg_tokens_per_second'] = sum([item['tokens_per_second'] for item in answers if item['tokens_per_second'] is not None]) / (len([item for item in answers if item['tokens_per_second'] is not None]) + 1e-8)
     results['num_generated_tokens'] = sum([item['num_generated_tokens'] for item in answers if item['num_generated_tokens'] is not None])
     results['avg_num_generated_tokens'] = sum([item['num_generated_tokens'] for item in answers if item['num_generated_tokens'] is not None]) / (len([item for item in answers if item['num_generated_tokens'] is not None]) + 1e-8)
 
     json.dump(results, open(f'{result_folder}/metrics_output.json', 'w'), indent=4)
     print("Evaluation Results:")
-    print(results)
+    print(json.dumps(results, indent=4))
 
     
     # Log the metrics to wandb

@@ -202,15 +202,103 @@ def load_questions(name:str, num_samples: int = None):
     return questions
 
 
-def load_benchmark_questions(version: str = '0311'):
+def load_history_questions():
+    data1 = load_questions('world_history_1500')
+    data2 = load_questions('sat_history')
+
+    data_ = pd.read_csv("data/simpleqa/simpleqa_verified.csv")
+    data3 = []
+    for i, row in data_.iterrows():
+        if row['topic'] in ['History']:
+            data3.append({
+                'dataset_name': 'simpleqa',
+                'questionID': row['original_index'],
+                'question': row['problem'],
+                'answer': row['answer']
+            })
+
+    data_ = datasets.load_dataset("cais/mmlu", "all")
+    data4 = []
+    for split in ['test', 'validation', 'dev', 'auxiliary_train']:
+        dataset = data_[split]
+        data = dataset.to_dict()
+
+        for i in range(len(data['question'])):
+            subject = data['subject'][i]
+            if subject not in ['high_school_european_history', 'prehistory']:
+                continue
+
+            choices = data['choices'][i]
+            # add a,b,c,d to choces
+            choices = [f"{chr(97 + j).upper()}. {choice}" for j, choice in enumerate(choices)]
+            answer_idx = data['answer'][i]
+            answer_text = choices[answer_idx]
+            question = data['question'][i] + "\nChoose from list below: \n\t" + "\n\t".join(choices)
+            data4.append({
+                'dataset_name': 'mmlu',
+                'questionID': i,
+                'question': question,
+                'answer': answer_text
+            })
+    
+    questions = data1 + data2 + data3 + data4
+    return questions
+
+
+def load_geography_questions():
+    data = load_questions('geography100000')
+
+    data_ = pd.read_csv("data/simpleqa/simpleqa_verified.csv")
+    data1 = []
+    for i, row in data_.iterrows():
+        if row['topic'] in ['Geography']:
+            data1.append({
+                'dataset_name': 'simpleqa',
+                'questionID': row['original_index'],
+                'question': row['problem'],
+                'answer': row['answer']
+            })
+
+    data_ = datasets.load_dataset("cais/mmlu", "all")
+    data2 = []
+    for split in ['test', 'validation', 'dev', 'auxiliary_train']:
+        dataset = data_[split]
+        data_dict = dataset.to_dict()
+
+        for i in range(len(data_dict['question'])):
+            subject = data_dict['subject'][i]
+            if subject not in ['abstract_algebra', 'elementary_mathematics', 'high_school_european_history', 'high_school_geography','high_school_mathematics','prehistory']:
+                continue
+
+            choices = data_dict['choices'][i]
+            # add a,b,c,d to choces
+            choices = [f"{chr(97 + j).upper()}. {choice}" for j, choice in enumerate(choices)]
+            answer_idx = data_dict['answer'][i]
+            answer_text = choices[answer_idx]
+            question = data_dict['question'][i] + "\nChoose from list below: \n\t" + "\n\t".join(choices)
+            data2.append({
+                'dataset_name': 'mmlu',
+                'questionID': i,
+                'question': question,
+                'answer': answer_text
+            })
+
+    data3 = load_questions('georag_qa')
+
+    questions = data + data1 + data2 + data3
+
+    return questions
+
+
+def load_benchmark_questions(version: str = '0311', **kwargs):
     df = pd.read_csv(f'data/final/questions_{version}.csv')
     questions = df.to_dict(orient='records')
     return questions
 
-def load_latency_benchmark_questions(version: str = '0511'):
+def load_latency_benchmark_questions(version: str = '0511', num_samples: int = 32):
     df = pd.read_csv(f'data/final/questions_{version}.csv')
     # sample randomly 10 questions
-    df = df.sample(n=10, random_state=42).reset_index(drop=True)
+    df = df.sample(n=num_samples, random_state=42).reset_index(drop=True)
     questions = df.to_dict(orient='records')
     return questions
 

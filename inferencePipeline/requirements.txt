@@ -4,3 +4,5 @@ accelerate
 pandas
 gguf==0.17.1
 bitsandbytes
+protobuf
+bm25s
