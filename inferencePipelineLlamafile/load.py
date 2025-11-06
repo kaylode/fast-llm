@@ -11,8 +11,6 @@ os.environ['SRC_CACHE_DIR'] = os.environ.get('SRC_CACHE_DIR', r'/app/src')
 os.environ['MODEL_CACHE_DIR'] = os.environ.get('MODEL_CACHE_DIR', r'/app/models')
 os.environ['DEV'] = os.environ.get('DEV', '0')
 os.environ['MODEL_NAME'] = os.environ.get('MODEL_NAME', 'google/gemma-3-4b-it')
-os.environ['GGUF_FILE'] = os.environ.get('GGUF_FILE', "0")  # '1' or '0' # pip install "gguf==0.17.1"
-os.environ['GGUF_Q'] = os.environ.get('GGUF_Q', "f16")  # '1' or '0' # pip install "gguf==0.17.1"
 
 from .llamafile_setup import llamafile_setup, llamafile_test, llamafile_test2, llamafile_call
 
