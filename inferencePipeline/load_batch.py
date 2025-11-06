@@ -193,11 +193,10 @@ Please provide a brief answer to the following question:
                 # Create results for each question in the batch
                 for j, (q, a) in enumerate(zip(batch_questions, batch_answers)):
                     res = {'questionID': q['questionID'], 'answer': a}
-                    if os.environ.get('DEV', '0') == '1':
-                        # For batched processing, divide total time by batch size
-                        res['time_elapsed'] = elapsed_time / len(batch_questions)
-                        res['num_generated_tokens'] = len(a.split())
-                        res['tokens_per_second'] = len(a.split()) / (elapsed_time / len(batch_questions))
+                    # For batched processing, divide total time by batch size
+                    res['time_elapsed'] = elapsed_time / len(batch_questions)
+                    res['num_generated_tokens'] = len(a.split())
+                    res['tokens_per_second'] = len(a.split()) / (elapsed_time / len(batch_questions))
                     answers.append(res)
                     
             except KeyboardInterrupt:
@@ -206,10 +205,9 @@ Please provide a brief answer to the following question:
                 # Handle batch failure - create empty answers for all questions in batch
                 for q in batch_questions:
                     res = {'questionID': q['questionID'], 'answer': ''}
-                    if os.environ.get('DEV', '0') == '1':
-                        res['time_elapsed'] = None
-                        res['num_generated_tokens'] = None
-                        res['tokens_per_second'] = None
+                    res['time_elapsed'] = None
+                    res['num_generated_tokens'] = None
+                    res['tokens_per_second'] = None
                     answers.append(res)
                 raise Exception(e) # for debugging
                 
