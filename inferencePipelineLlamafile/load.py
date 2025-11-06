@@ -38,18 +38,15 @@ class MyModel:
 		if not status_code:
 			raise RuntimeError("LlamaFile server failed to start.")
 		
-		llamafile_test2()
+		# llamafile_test2()
 
 	def __call__(self, questions):
 		print(f"Received {len(questions)} questions for inference.")
-		print(questions)
 		results = llamafile_call(
 			system_prompt=self.SYSTEM_PROMPT,
 			questions=[self.PROMPT.format(question=q['question']) for q in questions],
 			max_workers=16
 		)
-		print(results)
-		breakpoint()
 
 		if os.environ.get('DEV', '0') == '1':
 			for r, q in zip(results, questions):

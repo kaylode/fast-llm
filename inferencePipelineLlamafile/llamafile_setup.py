@@ -11,7 +11,8 @@ from transformers import AutoTokenizer, AutoModelForCausalLM
 from .utils import ls_l
 from .convert_hf_to_gguf import convert_hf_to_gguf
 
-
+LLAMA_HOST = os.environ.get('LLAMA_HOST', '127.0.0.1')
+LLAMA_PORT = os.environ.get('LLAMA_PORT', '8080')
 
 
 def llamafile_setup():
@@ -106,7 +107,7 @@ def llamafile_setup():
 
     with open(osp.join(src_cache_dir, "inferencePipeline/llamafile_server.log"), "w") as f:
         process = subprocess.Popen(
-            f'./{model_name_stem}-{quantization_type}.llamafile --server --nobrowser --parallel 16 --threads-batch 16 --threads 16',
+            f'./{model_name_stem}-{quantization_type}.llamafile --server --nobrowser --parallel 16 --threads-batch 16 --threads 16 --host {LLAMA_HOST} --port {LLAMA_PORT} --temp 1.0',
             shell=True, executable="/bin/bash",
             stdout=f, stderr=f,
         )
@@ -114,7 +115,7 @@ def llamafile_setup():
     # threading.Thread(target=start_server, daemon=True).start()
     time.sleep(10)
 
-    print("LLamaFile is running on port 8080")
+    print(f"LLamaFile is running on port {LLAMA_PORT}")
     # check process is running
     status = process.poll() is None
     print("server is running", status)
@@ -123,7 +124,7 @@ def llamafile_setup():
 
 def llamafile_test(input_prompt: str = None):
     client = OpenAI(
-        base_url="http://127.0.0.1:8080/v1", # "http://<Your api-server IP>:port"
+        base_url=f"http://{LLAMA_HOST}:{LLAMA_PORT}/v1", # "http://<Your api-server IP>:port"
         api_key = "sk-no-key-required"
     )
 
@@ -177,7 +178,7 @@ def llamafile_test(input_prompt: str = None):
 
 def llamafile_test2(input_prompt: str = None, max_workers: int = 16):
     client = OpenAI(
-        base_url="http://127.0.0.1:8080/v1",
+        base_url=f"http://{LLAMA_HOST}:{LLAMA_PORT}/v1",
         api_key="sk-no-key-required"
     )
     src_cache_dir = os.environ.get('SRC_CACHE_DIR', r'/app/src')
@@ -242,7 +243,7 @@ def llamafile_test2(input_prompt: str = None, max_workers: int = 16):
 
 def llamafile_call(system_prompt, questions:List[str], max_workers: int = 16):
     client = OpenAI(
-        base_url="http://127.0.0.1:8080/v1",
+        base_url=f"http://{LLAMA_HOST}:{LLAMA_PORT}/v1",
         api_key="sk-no-key-required"
     )
 
@@ -264,9 +265,11 @@ def llamafile_call(system_prompt, questions:List[str], max_workers: int = 16):
             "idx": idx,
             "answer": output_text,
             "time_elapsed": elapsed_time,
+            'num_generated_tokens': output_tokens,
             "tokens_per_second": len(output_text.split()) / elapsed_time if elapsed_time > 0 else 0.
         }
 
+    results = []
     with ThreadPoolExecutor(max_workers=max_workers) as executor:
         futures = {executor.submit(run_prompt, system_prompt, p, i): i for i, p in enumerate(questions)}
         for future in as_completed(futures):
