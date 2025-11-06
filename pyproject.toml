@@ -29,7 +29,10 @@ classifiers = [
   "License :: MIT License",
   "Programming Language :: Python :: 3",
 ]
+
+
 dependencies = [
+    "torch==2.9.0",
     "python-dotenv==1.2.1",
     "transformers==4.57.1",
     "accelerate==1.11.0",
@@ -48,3 +51,6 @@ dependencies = [
 
 [tool.isort]
 profile = "black"
+
+[tool.pip]
+extra-index-url = ["https://download.pytorch.org/whl/cpu"]
