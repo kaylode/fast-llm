@@ -18,7 +18,7 @@ RUN mkdir -p /app/src/results
 # Copy the inference pipeline folder and run script
 COPY inferencePipeline/ /app/src/inferencePipeline/
 COPY pyproject.toml /app/src/pyproject.toml
-COPY run.sh /app/src/run.sh
+COPY benchmark.py /app/src/benchmark.py
 COPY fastllm_evaluation/ /app/src/fastllm_evaluation/
 
 # Install Python dependencies (use --break-system-packages for Python 3.12+ if needed)
