@@ -10,7 +10,7 @@ UDOCKER ?= udocker
 ifeq ($(ENGINE),udocker)
 IMAGE ?= nhtlongcs/fast-llm:latest
 else
-IMAGE ?= fast-llm:latest
+IMAGE ?= fast-llm:llamafile
 endif
 
 help:
@@ -44,7 +44,7 @@ endif
 run:
 ifeq ($(ENGINE),docker)
 	docker run --rm \
-		--cpus="8" \
+		--cpuset-cpus="0-16" \
 		--memory="128g" \
 		-e DEV=1 \
 		-v $$(pwd)/models:/app/models:ro \
@@ -60,6 +60,31 @@ else
 		-w /app \
 		$(IMAGE) 
 # DEBUGLINE: bash -c "echo '📁 /app structure:' && find /app -maxdepth 2 -type f -o -type d"
+endif
+
+
+
+debug:
+ifeq ($(ENGINE),docker)
+	docker run --rm -it\
+		--cpuset-cpus="0-16" \
+		--memory="128g" \
+		--network=none \
+		-v $$(pwd)/cache-hf:/app/models:ro \
+		-v $$(pwd)/run.py:/app/src/run.py:ro \
+		-v $$(pwd)/inferencePipeline:/app/src/inferencePipeline:rw \
+		$(IMAGE) \
+		/bin/bash
+else
+	taskset -c 0-15 ulimit -v $((128*1024*1024)) &&
+	$(UDOCKER) run --rm \
+		-e DEV=1 \
+		-v $$(pwd)/models:/app/models \
+		-v $$(pwd)/run.py:/app/src/run.py \
+		-v $$(pwd)/inferencePipeline:/app/src/inferencePipeline \
+		-w /app \
+		$(IMAGE) \
+		bash -c "echo '📁 /app structure:' && find /app -maxdepth 2 -type f -o -type d"
 endif
 
 download-models:
