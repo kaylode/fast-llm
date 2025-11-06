@@ -1,9 +1,10 @@
 from .base import BaseMetric
 from fastllm_evaluation.utilities import ResponseParser
 import sglang as sgl
+import os
 
-port = 30000
-host = "g128"
+port = os.getenv("LLM_PORT", 30000)
+host = os.getenv("LLM_HOST", "g128")
 print(f"Server started on http://{host}:{port}")
 
 sgl.set_default_backend(sgl.RuntimeEndpoint(f"http://{host}:{port}"))
