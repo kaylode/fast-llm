@@ -1,4 +1,5 @@
 from typing import *
+import shutil
 import os
 import os.path as osp
 import torch
@@ -68,10 +69,28 @@ def llamafile_setup():
         subprocess.run(['cp', gguf_file, f'./exported/{model_name_stem}/{saved_gguf_file}.gguf'])
         gguf_file = f'./exported/{model_name_stem}/{saved_gguf_file}.gguf'
 
+    src_cache_dir = os.environ.get('SRC_CACHE_DIR', r'/app/src')
+
+    cosmos_src = osp.join(src_cache_dir, "inferencePipeline/cosmos")
+    llamafile_src = osp.join(src_cache_dir, "inferencePipeline/llamafile-0.9.3")
+    cosmos_tmp = "/tmp/cosmos"
+    llamafile_tmp = "/tmp/llamafile-0.9.3"
+    for src, dst in [(cosmos_src, cosmos_tmp), (llamafile_src, llamafile_tmp)]:
+        if os.path.exists(dst):
+            shutil.rmtree(dst)
+        shutil.copytree(src, dst)
+    # 2. chmod tất cả file trong 2 folder ra /tmp
+    for folder in [cosmos_tmp, llamafile_tmp]:
+        for root, dirs, files in os.walk(folder):
+            for file in files:
+                os.chmod(os.path.join(root, file), 0o755)
+    # 3. Thêm vào PATH
+    os.environ["PATH"] += os.pathsep + cosmos_tmp + os.pathsep + os.path.join(llamafile_tmp, "bin")
+    print("Updated PATH:", os.environ["PATH"], flush=True)
+
     # convert gguf to llamafile and run
     # os.chmod(f'./llamafile-0.9.3/bin/*', 0o755)
     # chmod all files in ./llamafile-0.9.3/bin
-    src_cache_dir = os.environ.get('SRC_CACHE_DIR', r'/app/src')
 
     cosmos_path = osp.join(src_cache_dir, "inferencePipeline/cosmos/")
 
@@ -118,7 +137,7 @@ def llamafile_setup():
     print(f"Setting up llamafile server with: N_PROCESS= {os.environ['N_PROCESS']}; CTX_SIZE={os.environ['CTX_SIZE']} BS={os.environ['BATCH_SIZE']} N_THREADS=16...")
     with open(osp.join(src_cache_dir, "inferencePipeline/llamafile_server.log"), "w") as f:
         process = subprocess.Popen(
-            f'./{saved_gguf_file}.llamafile --server --nobrowser --parallel {os.environ['N_PROCESS']} --threads-batch 16 --threads 16 --host {os.environ['LLAMA_HOST']} --port {os.environ['LLAMA_PORT']} --temp 1.0 -to 1800 -cb -c {os.environ['CTX_SIZE']} -b {os.environ['BATCH_SIZE']} --verbose',
+            f"./{saved_gguf_file}.llamafile --server --nobrowser --parallel {os.environ['N_PROCESS']} --threads-batch 16 --threads 16 --host {os.environ['LLAMA_HOST']} --port {os.environ['LLAMA_PORT']} --temp 1.0 -to 1800 -cb -c {os.environ['CTX_SIZE']} -b {os.environ['BATCH_SIZE']} --verbose",
             shell=True, executable="/bin/bash",
             stdout=f, stderr=f,
         )
