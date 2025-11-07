@@ -16,8 +16,8 @@ from fastllm_evaluation.utilities import seed_everything
 
 version = '0511'
 NUM_SAMPLES = None
-mode = 'latency-benchmark'
-# mode = f'benchmark-{version}-gguf'
+# mode = 'latency-benchmark'
+mode = f'benchmark-{version}-gguf'
 # mode = 'submission'
 
 if mode.startswith('latency'):
