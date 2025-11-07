@@ -80,38 +80,38 @@ def llamafile_setup():
     # 3. Thêm vào PATH
     os.environ["PATH"] += os.pathsep + cosmos_tmp + os.pathsep + os.path.join(llamafile_tmp, "bin")
     print("Updated PATH:", os.environ["PATH"], flush=True)
-    cosmos_path = osp.join(src_cache_dir, "inferencePipeline/cosmos/")
+    # cosmos_path = osp.join(src_cache_dir, "inferencePipeline/cosmos/")
 
-    # Thêm vào PATH
-    os.environ["PATH"] += os.pathsep + cosmos_path
-    print(os.environ["PATH"])
+    # # Thêm vào PATH
+    # os.environ["PATH"] += os.pathsep + cosmos_path
+    # print(os.environ["PATH"])
 
-    for root, dirs, files in os.walk(cosmos_path):
-        for file in files:
-            os.chmod(os.path.join(root, file), 0o755)
-    os.chmod(osp.join(src_cache_dir, "inferencePipeline/cosmos/wget"), 0o755)
-    os.chmod(osp.join(src_cache_dir, "inferencePipeline/cosmos/unzip"), 0o755)
+    # for root, dirs, files in os.walk(cosmos_path):
+    #     for file in files:
+    #         os.chmod(os.path.join(root, file), 0o755)
+    # os.chmod(osp.join(src_cache_dir, "inferencePipeline/cosmos/wget"), 0o755)
+    # os.chmod(osp.join(src_cache_dir, "inferencePipeline/cosmos/unzip"), 0o755)
        
-    if os.environ.get('DEV', '0') == '0':
-        print("list dir inferencePipeline/llamafile-0.9.3/bin/")
-        print(os.listdir(osp.join(src_cache_dir, 'inferencePipeline/')))
-        print(os.listdir(osp.join(src_cache_dir, 'inferencePipeline/llamafile-0.9.3/bin/')))
-        ls_l(osp.join(src_cache_dir, "inferencePipeline/cosmos/wget"))
-        ls_l(osp.join(src_cache_dir, "inferencePipeline/cosmos/unzip"))
+    # if os.environ.get('DEV', '0') == '0':
+    #     print("list dir inferencePipeline/llamafile-0.9.3/bin/")
+    #     print(os.listdir(osp.join(src_cache_dir, 'inferencePipeline/')))
+    #     print(os.listdir(osp.join(src_cache_dir, 'inferencePipeline/llamafile-0.9.3/bin/')))
+    #     ls_l(osp.join(src_cache_dir, "inferencePipeline/cosmos/wget"))
+    #     ls_l(osp.join(src_cache_dir, "inferencePipeline/cosmos/unzip"))
 
-    for root, dirs, files in os.walk(osp.join(src_cache_dir, 'inferencePipeline/llamafile-0.9.3/bin/')):
-        for file in files:
-            os.chmod(os.path.join(root, file), 0o755)
+    # for root, dirs, files in os.walk(osp.join(src_cache_dir, 'inferencePipeline/llamafile-0.9.3/bin/')):
+    #     for file in files:
+    #         os.chmod(os.path.join(root, file), 0o755)
 
     # hardcode
-    os.chmod(osp.join(src_cache_dir, 'inferencePipeline/llamafile-0.9.3/bin/llamafile-convert'), 0o755)
+    os.chmod(osp.join(llamafile_tmp, "bin/llamafile-convert"), 0o755)
     # ./llamafile/build/llamafile-convert ../model-F16.gguf 
     # saved to ./{model_name_stem}-F16.llamafile
     if os.environ.get('DEV', '0') == '0':
-        ls_l(osp.join(src_cache_dir, "inferencePipeline/llamafile-0.9.3/bin/llamafile-convert"))
+        ls_l(osp.join(llamafile_tmp, "bin/llamafile-convert"))
 
     subprocess.run([
-        osp.join(src_cache_dir, "inferencePipeline/llamafile-0.9.3/bin/llamafile-convert"), gguf_file
+        osp.join(llamafile_tmp, "bin/llamafile-convert"), gguf_file
     ])
     os.chmod(f'./{saved_gguf_file}.llamafile', 0o755)
     ls_l(f"./{saved_gguf_file}.llamafile")
