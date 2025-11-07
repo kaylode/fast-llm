@@ -2,6 +2,7 @@ import pandas as pd
 import json
 import random
 import datasets
+import numpy as np
 
 def load_questions(name:str, num_samples: int = None):
     # Dummy implementation for loading questions
@@ -196,6 +197,8 @@ def load_questions(name:str, num_samples: int = None):
         data = all_datasets['train']
         questions = []
         for i in range(len(data)):
+            if len(data[i]['solution'].split()) > 256:
+                continue
             questions.append({
                 'dataset_name': 'algebra',
                 'questionID': i,
@@ -252,10 +255,11 @@ def load_history_questions():
                 'question': question,
                 'answer': answer_text
             })
-    
-    questions = data1 + data2 + data3 + data4
-    return questions
 
+    questions = (
+        np.random.choice(data1, 10).tolist() + np.random.choice(data2, 10).tolist() + np.random.choice(data3, 10).tolist() + np.random.choice(data4, 10).tolist()
+    )
+    return questions
 
 def load_geography_questions():
     data = load_questions('geography100000')
@@ -279,7 +283,7 @@ def load_geography_questions():
 
         for i in range(len(data_dict['question'])):
             subject = data_dict['subject'][i]
-            if subject not in ['abstract_algebra', 'elementary_mathematics', 'high_school_european_history', 'high_school_geography','high_school_mathematics','prehistory']:
+            if subject not in ['high_school_geography']:
                 continue
 
             choices = data_dict['choices'][i]
@@ -297,10 +301,42 @@ def load_geography_questions():
 
     data3 = load_questions('georag_qa')
 
-    questions = data + data1 + data2 + data3
+    questions = (
+        np.random.choice(data, 10).tolist() + np.random.choice(data1, 10).tolist() + np.random.choice(data2, 10).tolist()  + np.random.choice(data3, 10).tolist()
+    )
 
     return questions
 
+def load_math_questions():
+    data1 = load_questions('algebra')
+    data2 = datasets.load_dataset("cais/mmlu", "all")
+
+    questions = []
+    for split in ['test', 'validation', 'dev', 'auxiliary_train']:
+        dataset = data2[split]
+        data = dataset.to_dict()
+
+        for i in range(len(data['question'])):
+            subject = data['subject'][i]
+            if subject not in ['abstract_algebra']:
+                continue
+
+            choices = data['choices'][i]
+            # add a,b,c,d to choces
+            choices = [f"{chr(97 + j).upper()}. {choice}" for j, choice in enumerate(choices)]
+            answer_idx = data['answer'][i]
+            answer_text = choices[answer_idx]
+            question = data['question'][i] + "\nChoose from list below: \n\t" + "\n\t".join(choices)
+            questions.append({
+                'dataset_name': 'mmlu',
+                'questionID': i,
+                'question': question,
+                'answer': answer_text
+            })
+
+    all_questions = np.random.choice(data1, 10).tolist() + np.random.choice(questions, 10).tolist()
+
+    return all_questions
 
 def load_benchmark_questions(version: str = '0311', **kwargs):
     df = pd.read_csv(f'data/final/questions_{version}.csv')
