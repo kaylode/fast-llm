@@ -1,6 +1,7 @@
 import os
 import os.path as osp
 import time
+import subprocess
 os.environ['TF_ENABLE_ONEDNN_OPTS'] = '0'
 os.environ['HF_HUB_OFFLINE'] = '1'
 os.environ['TRANSFORMERS_OFFLINE'] = '1'
@@ -20,15 +21,18 @@ os.environ['USE_RAG'] = os.environ.get('USE_RAG', "0")  # '1' or '0'
 os.environ['WARM_UP_INIT'] = os.environ.get('WARM_UP_INIT', "0")  # '1' or '0'
 os.environ['TORCH_COMPILE'] = os.environ.get('TORCH_COMPILE', "0")  # '1' or '0'
 os.environ['GGUF'] = os.environ.get('GGUF', "0")  # '1' or '0' # pip install "gguf==0.17.1"
+os.environ['GGUF_FILE'] = os.environ.get('GGUF_FILE', "0")  # '1' or '0' # pip install "gguf==0.17.1"
 os.environ['MEMORY_EFFICIENT'] = os.environ.get('MEMORY_EFFICIENT', "0")
 os.environ['FUSE_LAYERS'] = os.environ.get('FUSE_LAYERS', "0")
 os.environ['BATCH_SIZE'] = os.environ.get('BATCH_SIZE', "32")  # Add this line
+os.environ['GGUF_Q'] = os.environ.get('GGUF_Q', "f16")  # '1' or '0' # pip install "gguf==0.17.1"
 
 import json
 import torch
 from transformers import AutoTokenizer, AutoModelForCausalLM
 from accelerate import Accelerator
 from transformers import BitsAndBytesConfig
+from .convert_hf_to_gguf import convert_hf_to_gguf
 
 # Patch for missing activation function in some transformers versions -- Required for AWQ models
 from transformers import activations
@@ -226,26 +230,26 @@ Please provide a brief answer to the following question:
             assistant_model_name = os.path.join(cache_dir, assistant_model_name.split('/')[-1])
             cache_dir = None
 
-        if os.environ['GGUF'] == '1':
-            # converting snapshots to local directories for gguf loading
-            model = AutoModelForCausalLM.from_pretrained(
-                pretrained_model_name_or_path=model_name,
-                cache_dir=cache_dir,
-                dtype=torch.bfloat16
-            )
-            tokenizer = AutoTokenizer.from_pretrained(
-                pretrained_model_name_or_path=model_name,
-                cache_dir=cache_dir,
-            )
-            # save to local directory
-            model_name_stem = model_name.replace('/', '_')
-            hf_saved_model = f'./exported/{model_name_stem}'
-            os.makedirs(hf_saved_model, exist_ok=True)
-            tokenizer.save_pretrained(hf_saved_model)
-            model.save_pretrained(hf_saved_model)
+        # if os.environ['GGUF'] == '1':
+        # converting snapshots to local directories for gguf loading
+        model = AutoModelForCausalLM.from_pretrained(
+            pretrained_model_name_or_path=model_name,
+            cache_dir=cache_dir,
+            dtype=torch.bfloat16
+        )
+        tokenizer = AutoTokenizer.from_pretrained(
+            pretrained_model_name_or_path=model_name,
+            cache_dir=cache_dir,
+        )
+        # save to local directory
+        model_name_stem = model_name.replace('/', '_')
+        hf_saved_model = f'./exported/{model_name_stem}'
+        os.makedirs(hf_saved_model, exist_ok=True)
+        tokenizer.save_pretrained(hf_saved_model)
+        model.save_pretrained(hf_saved_model)
 
-            model_name = hf_saved_model
-            cache_dir = None
+        model_name = hf_saved_model
+        cache_dir = None
         
         # 1. Setup tokenizer first
         tokenizer_dict = dict(
@@ -253,12 +257,6 @@ Please provide a brief answer to the following question:
             cache_dir=cache_dir,
             local_files_only=True
         )
-        if os.environ['GGUF'] == '1' and ori_model_name in GGUF_PATHS:
-            gguf_file_path = GGUF_PATHS[ori_model_name]
-            print(f"Using GGUF file at: {gguf_file_path}")
-            tokenizer_dict['gguf_file'] = gguf_file_path
-            
-        tokenizer = AutoTokenizer.from_pretrained(**tokenizer_dict)
 
         # 2. Setup model initialization kwargs
         model_init_kwargs = dict(
@@ -268,6 +266,31 @@ Please provide a brief answer to the following question:
             local_files_only=True,
             dtype=torch.float32
         )
+
+        # 6. Handle GGUF
+        if os.environ['GGUF'] == '1':
+            if os.environ.get('GGUF_FILE', "0") == '0': # no gguf given, convert from hf to gguf
+                saved_gguf_file = f"{ori_model_name.split('/')[-1]}-gguf"
+                print("No GGUF file provided, converting from HuggingFace to GGUF format...")
+                gguf_file = f'./exported/{model_name_stem}/{saved_gguf_file}.gguf'
+                print(f"Converting model to GGUF format, saving to {gguf_file} ...")
+                # python convert_hf_to_gguf.py ./exported/gemma-3-270m-it --outfile model-{quantization_type}.gguf --outtype {quantization_type} --split-max-size 50G
+                convert_hf_to_gguf(
+                    model_path=hf_saved_model,
+                    outfile=gguf_file,
+                    outtype=os.environ.get('GGUF_Q', 'f16'),
+                    split_max_size='50G'
+                )
+            else:
+                gguf_file = os.environ.get('GGUF_FILE')
+                saved_gguf_file = osp.basename(gguf_file.split('/')[-1])
+                print(f"Using provided GGUF file: {gguf_file}")
+                # copy the gguf file to current directory
+                subprocess.run(['cp', gguf_file, f'./exported/{model_name_stem}/{saved_gguf_file}.gguf'])
+            tokenizer_dict['gguf_file'] = f'{saved_gguf_file}.gguf'
+            model_init_kwargs['gguf_file'] = tokenizer_dict['gguf_file']
+
+        tokenizer = AutoTokenizer.from_pretrained(**tokenizer_dict)
 
         # 3. Set attention implementation BEFORE loading model
 
@@ -308,9 +331,6 @@ Please provide a brief answer to the following question:
             bnb_config = BitsAndBytesConfig(**quantization_dict)
             model_init_kwargs['quantization_config'] = bnb_config
 
-        # 6. Handle GGUF
-        if 'gguf_file' in tokenizer_dict:
-            model_init_kwargs['gguf_file'] = tokenizer_dict['gguf_file']
             
         # 7. Load the main model
         model = AutoModelForCausalLM.from_pretrained(**model_init_kwargs)
@@ -328,6 +348,25 @@ Please provide a brief answer to the following question:
 
         # 9. Handle speculative decoding - load assistant model
         if os.environ['SPECULATIVE_DECODING'] == '1':
+
+            assistant_model = AutoModelForCausalLM.from_pretrained(
+                pretrained_model_name_or_path=assistant_model_name,
+                cache_dir=cache_dir,
+                dtype=torch.bfloat16
+            )
+            assistant_tokenizer = AutoTokenizer.from_pretrained(
+                pretrained_model_name_or_path=assistant_model_name,
+                cache_dir=cache_dir,
+            )
+            # save to local directory
+            model_name_stem = model_name.replace('/', '_')
+            hf_saved_model = f'./exported/{model_name_stem}'
+            os.makedirs(hf_saved_model, exist_ok=True)
+            assistant_tokenizer.save_pretrained(hf_saved_model)
+            assistant_model.save_pretrained(hf_saved_model)
+
+            assistant_model_name = hf_saved_model
+            cache_dir = None
             
             assistant_tokenizer_dict = dict(
                 pretrained_model_name_or_path=assistant_model_name,
@@ -340,12 +379,16 @@ Please provide a brief answer to the following question:
                 dtype=torch.float32
             )
 
-            if os.environ['GGUF'] == '1' and ori_assistant_model_name in GGUF_PATHS:
-                gguf_file_path = GGUF_PATHS[ori_assistant_model_name]
-                print(f"Using GGUF file at: {gguf_file_path}")
-                if osp.isfile(gguf_file_path):
-                    assistant_model_dict['gguf_file'] = gguf_file_path
-                    assistant_tokenizer_dict['gguf_file'] = gguf_file_path
+            if os.environ['GGUF'] == '1':
+
+                gguf_file = os.environ.get('ASSISTANT_GGUF_FILE')
+                saved_gguf_file = osp.basename(gguf_file.split('/')[-1])
+                print(f"Using provided assistant GGUF file: {gguf_file}")
+                # copy the gguf file to current directory
+                subprocess.run(['cp', gguf_file, f'./exported/{model_name_stem}/{saved_gguf_file}.gguf'])
+                assistant_tokenizer_dict['gguf_file'] = f'{saved_gguf_file}.gguf'
+                assistant_model_dict['gguf_file'] = f'{saved_gguf_file}.gguf'
+
                     
             self.assistant_model = AutoModelForCausalLM.from_pretrained(
                 **assistant_model_dict
