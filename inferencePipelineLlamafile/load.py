@@ -15,24 +15,25 @@ os.environ['MODEL_NAME'] = os.environ.get('MODEL_NAME', 'google/gemma-3-4b-it')
 
 from .llamafile_setup import llamafile_setup, llamafile_test, llamafile_test2, llamafile_call
 
-CTX_SIZE = int(os.environ.get('CTX_SIZE', '2048'))
-N_PROCESS = int(os.environ.get('N_PROCESS', '4'))
-
+os.environ['BATCH_SIZE'] = os.environ.get('BATCH_SIZE', '2048')
+os.environ['CTX_SIZE'] = os.environ.get('CTX_SIZE', '2048')
+os.environ['N_PROCESS'] = os.environ.get('N_PROCESS', '4')
+os.environ['MAX_NEW_TOKENS'] = os.environ.get('MAX_NEW_TOKENS', '100')
 
 class MyModel:
 	# PROMPT = 'provide a brief answer to the following question: {question}'
-# 	SYSTEM_PROMPT="""You are a concise and accurate question-answering assistant.
-# Your task is to answer the question directly and briefly, without providing any explanation or extra text.
+	SYSTEM_PROMPT="""You are a concise and accurate question-answering assistant.
+Your task is to answer the question directly and briefly, without providing any explanation or extra text.
 
-# Instructions:
+Instructions:
 
-# - The question will be about math, geography, or history.
-# - Always give a short, factual, and correct answer — no reasoning or justification.
-# - If the question is multiple choice, respond only with the correct option letter or text.
-# - If the question is math-related, you may reason briefly but then output the final numeric or symbolic answer.
-# - Do not include phrases like “The answer is…”, just the answer itself.
-# - Keep the response as short as possible"""
-	SYSTEM_PROMPT = "You are a helpful assistant that provides concise answers to questions."
+- The question will be about math, geography, or history.
+- Always give a short, factual, and correct answer — no reasoning or justification.
+- If the question is multiple choice, respond only with the correct option letter or text.
+- If the question is math-related, you may reason briefly but then output the final numeric or symbolic answer.
+- Do not include phrases like “The answer is…”, just the answer itself.
+- Keep the response as short as possible"""
+	# SYSTEM_PROMPT = "You are a helpful assistant that provides concise answers to questions."
 	PROMPT = 'Please provide a brief answer to the following question: {question}'
  
 	def __init__(self):
@@ -43,13 +44,14 @@ class MyModel:
 		# llamafile_test2()
 
 	def __call__(self, questions):
+		question_max_length = (int(os.environ['CTX_SIZE']) // int(os.environ['N_PROCESS'])) - int(os.environ['MAX_NEW_TOKENS'] )
 		print(f"Received {len(questions)} questions for inference.")
 		all_questions = []
 		# trim long questions to fit in context - 100 (100 tokens for answer)
 		for q in questions:
 			question = q['question']
-			if len(question.split(' ')) > CTX_SIZE - 100:
-				question = ' '.join(question.split()[-(CTX_SIZE - 100):])
+			if len(question.split(' ')) > question_max_length:
+				question = ' '.join(question.split()[-(question_max_length):])
 			all_questions.append({'questionID': q['questionID'], 'question': question})
 
 

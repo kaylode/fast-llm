@@ -15,18 +15,16 @@ LLAMA_HOST = os.environ.get('LLAMA_HOST', '127.0.0.1')
 LLAMA_PORT = os.environ.get('LLAMA_PORT', '8080')
 os.environ['GGUF_FILE'] = os.environ.get('GGUF_FILE', "0")  # '1' or '0' # pip install "gguf==0.17.1"
 os.environ['GGUF_Q'] = os.environ.get('GGUF_Q', "f16")  # '1' or '0' # pip install "gguf==0.17.1"
-BATCH_SIZE = os.environ.get('BATCH_SIZE', '2048')
-CTX_SIZE = os.environ.get('CTX_SIZE', '2048')
-N_PROCESS = os.environ.get('N_PROCESS', '4')
+os.environ['BATCH_SIZE'] = os.environ.get('BATCH_SIZE', '2048')
+os.environ['CTX_SIZE'] = os.environ.get('CTX_SIZE', '2048')
+os.environ['N_PROCESS'] = os.environ.get('N_PROCESS', '4')
 # q4_k_m
-CTX_SIZE = os.environ.get('CTX_SIZE', '2048')
-N_PROCESS = os.environ.get('N_PROCESS', '4')
 
 def llamafile_setup():
     model_name = os.environ.get('MODEL_NAME', 'google/gemma-3-4b-it')
     model_name_stem = model_name.split('/')[-1]
 
-    quantization_type = os.environ.get('GGUF_Q', 'fp16')
+    quantization_type = os.environ.get('GGUF_Q', 'f16')
 
     cache_dir = os.environ.get('MODEL_CACHE_DIR', r'/app/models')
     if 'DEV' in os.environ and os.environ['DEV'] == '1':
@@ -117,9 +115,10 @@ def llamafile_setup():
     #     shell=True, executable="/bin/bash"
     # )
 
+    print(f"Setting up llamafile server with: N_PROCESS= {os.environ['N_PROCESS']}; CTX_SIZE={os.environ['CTX_SIZE']} BS={os.environ['BATCH_SIZE']} N_THREADS=16...")
     with open(osp.join(src_cache_dir, "inferencePipeline/llamafile_server.log"), "w") as f:
         process = subprocess.Popen(
-            f'./{saved_gguf_file}.llamafile --server --nobrowser --parallel {N_PROCESS} --threads-batch 16 --threads 16 --host {LLAMA_HOST} --port {LLAMA_PORT} --temp 1.0 -to 1800 -cb -c {CTX_SIZE} -b {BATCH_SIZE} --verbose',
+            f'./{saved_gguf_file}.llamafile --server --nobrowser --parallel {os.environ['N_PROCESS']} --threads-batch 16 --threads 16 --host {LLAMA_HOST} --port {LLAMA_PORT} --temp 1.0 -to 1800 -cb -c {os.environ['CTX_SIZE']} -b {os.environ['BATCH_SIZE']} --verbose',
             shell=True, executable="/bin/bash",
             stdout=f, stderr=f,
         )
