@@ -86,15 +86,23 @@ ifeq ($(ENGINE),docker)
 		$(IMAGE) \
 		/bin/bash
 else
-	taskset -c 0-15 ulimit -v $((128*1024*1024)) &&
-	$(UDOCKER) run --rm \
+	taskset -c 0-15 bash -c " ulimit -v $$((128*1024*1024)) &&  $(UDOCKER) run --rm \
 		-e DEV=1 \
+		-e LLM_HOST=g128 \
+		-e LLM_PORT=30000 \
+		-e LLAMA_HOST=localhost \
+		-e LLAMA_PORT=8081 \
+		-e WANDB_API_KEY=$(WANDB_API_KEY) \
+		-e BENCHMARK_MODE=benchmark-0511-gguf \
+		-v $$(pwd)/data:/app/src/data \
 		-v $$(pwd)/models:/app/models \
-		-v $$(pwd)/run.py:/app/src/run.py \
-		-v $$(pwd)/inferencePipeline:/app/src/inferencePipeline \
+		-v $$(pwd)/benchmark.py:/app/src/benchmark.py \
+		-v $$(pwd)/inferencePipelineLlamafile:/app/src/inferencePipeline \
+		-v $$(pwd)/run.sh:/app/src/run.sh \
+		-v $$(pwd)/results:/app/src/results \
 		-w /app \
 		$(IMAGE) \
-		bash -c "echo '📁 /app structure:' && find /app -maxdepth 2 -type f -o -type d"
+		/bin/bash"
 endif
 
 download-models:
