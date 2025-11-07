@@ -11,15 +11,6 @@ from transformers import AutoTokenizer, AutoModelForCausalLM
 from .utils import ls_l
 from .convert_hf_to_gguf import convert_hf_to_gguf
 
-os.environ['LLAMA_HOST'] = os.environ.get('LLAMA_HOST', '127.0.0.1')
-os.environ['LLAMA_PORT'] = os.environ.get('LLAMA_PORT', '8080')
-os.environ['GGUF_FILE'] = os.environ.get('GGUF_FILE', "0")  # '1' or '0' # pip install "gguf==0.17.1"
-os.environ['GGUF_Q'] = os.environ.get('GGUF_Q', "f16")  # '1' or '0' # pip install "gguf==0.17.1"
-os.environ['BATCH_SIZE'] = os.environ.get('BATCH_SIZE', '2048')
-os.environ['CTX_SIZE'] = os.environ.get('CTX_SIZE', '2048')
-os.environ['N_PROCESS'] = os.environ.get('N_PROCESS', '4')
-# q4_k_m
-
 def llamafile_setup():
     model_name = os.environ.get('MODEL_NAME', 'google/gemma-3-4b-it')
     model_name_stem = model_name.split('/')[-1]
