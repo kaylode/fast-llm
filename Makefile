@@ -82,7 +82,7 @@ ifeq ($(ENGINE),docker)
 		-v $$(pwd)/benchmark.py:/app/src/benchmark.py:rw \
 		-v $$(pwd)/inferencePipelineLlamafile:/app/src/inferencePipeline:rw \
 		-v $$(pwd)/run.sh:/app/src/run.sh:rw \
-		-v /home/nhtlong/fast-llm-llamafile/results:/app/src/results \
+		-v $$(pwd)/results:/app/src/results \
 		$(IMAGE) \
 		/bin/bash
 else

@@ -15,7 +15,8 @@ LLAMA_HOST = os.environ.get('LLAMA_HOST', '127.0.0.1')
 LLAMA_PORT = os.environ.get('LLAMA_PORT', '8080')
 os.environ['GGUF_FILE'] = os.environ.get('GGUF_FILE', "0")  # '1' or '0' # pip install "gguf==0.17.1"
 os.environ['GGUF_Q'] = os.environ.get('GGUF_Q', "f16")  # '1' or '0' # pip install "gguf==0.17.1"
-
+BATCH_SIZE = os.environ.get('BATCH_SIZE', '2048')
+# q4_k_m
 
 def llamafile_setup():
     model_name = os.environ.get('MODEL_NAME', 'google/gemma-3-4b-it')
@@ -109,7 +110,7 @@ def llamafile_setup():
 
     with open(osp.join(src_cache_dir, "inferencePipeline/llamafile_server.log"), "w") as f:
         process = subprocess.Popen(
-            f'./{model_name_stem}-{quantization_type}.llamafile --server --nobrowser --parallel 16 --threads-batch 16 --threads 16 --host {LLAMA_HOST} --port {LLAMA_PORT} --temp 1.0',
+            f'./{model_name_stem}-{quantization_type}.llamafile --n-gpu-layers 0 --memory-f32 0 --server --nobrowser --parallel 16 --threads-batch 16 --threads 16 --host {LLAMA_HOST} --port {LLAMA_PORT} --temp 1.0 -to 1800 -cb --top-k 1 --top-p 0 --repeat-penalty 1.1 -c 2048 -b {BATCH_SIZE}',
             shell=True, executable="/bin/bash",
             stdout=f, stderr=f,
         )
