@@ -32,4 +32,4 @@ ENV TRANSFORMERS_OFFLINE=1
 ENV TF_ENABLE_ONEDNN_OPTS=0
 
 # Set the default command
-CMD ["python", "/app/src/benchmark.py", "--config-name", "gemma3_4b"]
+CMD ["sh", "/app/src/run.sh"]

@@ -64,6 +64,8 @@ Instructions:
 			max_workers=16
 		)
 
+		print(results)
+
 		return results
 
 

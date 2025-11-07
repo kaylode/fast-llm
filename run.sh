@@ -3,7 +3,11 @@ MODEL_NAME=gemma3_4b
 python benchmark.py \
     --config-name $MODEL_NAME \
     wandb.mode=online \
-    +model.gguf=1
+    +model.gguf=1 \
+    +model.batch_size=2048 \
+    +model.n_proc=16 \
+    +model.ctx_size=8096 \
+    +model.gguf_q=f16
     # +model.use_gpu=0 \
     # +model.use_rag=0 \
     # +model.use_kv_cache=DYNAMIC \
