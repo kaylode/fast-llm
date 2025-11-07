@@ -191,6 +191,18 @@ def load_questions(name:str, num_samples: int = None):
                     'answer': row['answer']
                 })
 
+    elif name == 'algebra':
+        all_datasets = datasets.load_dataset("datafreak/Math-algebra")
+        data = all_datasets['train']
+        questions = []
+        for i in range(len(data)):
+            questions.append({
+                'dataset_name': 'algebra',
+                'questionID': i,
+                'question': data[i]['problem'],
+                'answer': data[i]['solution']
+            })
+
     else:
         raise ValueError(f"Unknown question set name: {name}")
     
@@ -296,9 +308,19 @@ def load_benchmark_questions(version: str = '0311', **kwargs):
     return questions
 
 def load_latency_benchmark_questions(version: str = '0511', num_samples: int = 32):
-    df = pd.read_csv(f'data/final/questions_{version}.csv')
+
+    questions = [
+        {'questionID': 1, 'question': 'Explain the theory of relativity in simple terms.'},
+        {'questionID': 2, 'question': 'What are the main differences between Python and Java?'},
+        {'questionID': 3, 'question': 'How does photosynthesis work in plants?'},
+        {'questionID': 4, 'question': 'What is the significance of the Mona Lisa painting?'},
+    ]
+    questions *= 8  # Duplicate to increase number of samples
+    
+    # df = pd.read_csv(f'data/final/top_32_longest_questions.csv')
     # sample randomly 10 questions
-    df = df.sample(n=num_samples, random_state=42).reset_index(drop=True)
+    if num_samples is not None:
+        df = df.sample(n=num_samples, random_state=42).reset_index(drop=True)
     questions = df.to_dict(orient='records')
     return questions
 

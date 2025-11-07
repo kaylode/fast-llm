@@ -16,8 +16,7 @@ from fastllm_evaluation.utilities import seed_everything
 
 version = '0511'
 NUM_SAMPLES = None
-# mode = 'latency-benchmark'
-mode = f'benchmark-{version}-gguf'
+mode = 'latency-benchmark'
 # mode = f'benchmark-{version}-gguf'
 # mode = 'submission'
 
@@ -115,21 +114,16 @@ def run_evaluation(args: DictConfig):
         os.environ['N_PROCESS'] = str(args.model.n_proc)
         exp_name += f"-NProcess{args.model.n_proc}"
         tags.append(f"N_PROCESS:{str(args.model.n_proc)}")
+    if 'ctx_size' in args.model and str(args.model.ctx_size) != '0':
+        os.environ['CTX_SIZE'] = str(args.model.ctx_size)
+        exp_name += f"-Ctx{args.model.ctx_size}"
+        tags.append(f"CTX_SIZE:{str(args.model.ctx_size)}")
+    
 
     print("Loading pipeline")
     pipeline = loadPipeline()
 
-    if mode.startswith('latency'):
-        # Long-answer questions for latency benchmark
-        questions = [
-            {'questionID': 1, 'question': 'Explain the theory of relativity in simple terms.'},
-            {'questionID': 2, 'question': 'What are the main differences between Python and Java?'},
-            {'questionID': 3, 'question': 'How does photosynthesis work in plants?'},
-            {'questionID': 4, 'question': 'What is the significance of the Mona Lisa painting?'},
-        ]
-        questions *= 8  # Duplicate to increase number of samples
-    else:
-        questions = load_benchmark_questions(version=version, num_samples=NUM_SAMPLES)
+    questions = load_benchmark_questions(version=version, num_samples=NUM_SAMPLES)
 
     result_folder = os.path.join(args.globals.result_folder, mode, exp_name)
     i = 1
