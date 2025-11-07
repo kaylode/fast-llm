@@ -1,6 +1,13 @@
-torch
+--extra-index-url https://download.pytorch.org/whl/cpu
+torch==2.9.0+cpu
 transformers
 accelerate
 pandas
-gguf==0.17.1
+gguf
 bitsandbytes
+protobuf
+bm25s
+
+# gguf & llamafile dependencies
+sentencepiece
+openai 

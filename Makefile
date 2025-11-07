@@ -10,7 +10,7 @@ UDOCKER ?= udocker
 ifeq ($(ENGINE),udocker)
 IMAGE ?= nhtlongcs/fast-llm:latest
 else
-IMAGE ?= fast-llm:latest
+IMAGE ?= fast-llm:llamafile
 endif
 
 help:
@@ -44,12 +44,13 @@ endif
 run:
 ifeq ($(ENGINE),docker)
 	docker run --rm \
-		--cpus="8" \
+		--cpuset-cpus="0-16" \
 		--memory="128g" \
 		-e DEV=1 \
-		-v $$(pwd)/models:/app/models:ro \
-		-v $$(pwd)/run.py:/app/run.py:ro \
-		-v $$(pwd)/inferencePipeline:/app/inferencePipeline:ro \
+		-v $$(pwd)/models:/app/src/models:ro \
+		-v $$(pwd)/run.py:/app/src/run.py:ro \
+		-v $$(pwd)/benchmark_debug.py:/app/src/benchmark_debug.py:ro \
+		-v $$(pwd)/inferencePipeline:/app/src/inferencePipeline:ro \
 		$(IMAGE)
 else
 	$(UDOCKER) run --rm \
@@ -60,6 +61,48 @@ else
 		-w /app \
 		$(IMAGE) 
 # DEBUGLINE: bash -c "echo '📁 /app structure:' && find /app -maxdepth 2 -type f -o -type d"
+endif
+
+
+
+debug:
+ifeq ($(ENGINE),docker)
+	docker run --rm -it\
+		--cpuset-cpus="0-16" \
+		--memory="128g" \
+		--network host \
+		-e LLM_HOST=localhost \
+		-e LLM_PORT=30000 \
+		-e LLAMA_HOST=localhost \
+		-e LLAMA_PORT=8081 \
+		-e WANDB_API_KEY=$(WANDB_API_KEY) \
+		-e BENCHMARK_MODE=benchmark-0511-gguf \
+		-v $$(pwd)/data:/app/src/data:ro \
+		-v $$(pwd)/cache-hf:/app/models:ro \
+		-v $$(pwd)/benchmark.py:/app/src/benchmark.py:rw \
+		-v $$(pwd)/inferencePipelineLlamafile:/app/src/inferencePipeline:rw \
+		-v $$(pwd)/run.sh:/app/src/run.sh:rw \
+		-v $$(pwd)/results:/app/src/results \
+		$(IMAGE) \
+		/bin/bash
+else
+	taskset -c 0-15 bash -c " ulimit -v $$((128*1024*1024)) &&  $(UDOCKER) run --rm \
+		-e DEV=1 \
+		-e LLM_HOST=g128 \
+		-e LLM_PORT=30000 \
+		-e LLAMA_HOST=localhost \
+		-e LLAMA_PORT=8081 \
+		-e WANDB_API_KEY=$(WANDB_API_KEY) \
+		-e BENCHMARK_MODE=benchmark-0511-gguf \
+		-v $$(pwd)/data:/app/src/data \
+		-v $$(pwd)/models:/app/models \
+		-v $$(pwd)/benchmark.py:/app/src/benchmark.py \
+		-v $$(pwd)/inferencePipelineLlamafile:/app/src/inferencePipeline \
+		-v $$(pwd)/run.sh:/app/src/run.sh \
+		-v $$(pwd)/results:/app/src/results \
+		-w /app \
+		$(IMAGE) \
+		/bin/bash"
 endif
 
 download-models:
