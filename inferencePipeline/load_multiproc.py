@@ -1,5 +1,6 @@
 import os
 import time
+import torch
 os.environ['TF_ENABLE_ONEDNN_OPTS'] = '0'
 os.environ['HF_HUB_OFFLINE'] = '1'
 os.environ['TRANSFORMERS_OFFLINE'] = '1'
@@ -22,9 +23,10 @@ os.environ['GGUF'] = os.environ.get('GGUF', "0")  # '1' or '0' # pip install "gg
 os.environ['MEMORY_EFFICIENT'] = os.environ.get('MEMORY_EFFICIENT', "0")
 os.environ['FUSE_LAYERS'] = os.environ.get('FUSE_LAYERS', "0")
 os.environ['BATCH_SIZE'] = os.environ.get('BATCH_SIZE', "4")  # Add this line
+os.environ['N_PROCESS'] = os.environ.get('N_PROCESS', '4')
+os.environ['N_THREADS'] = os.environ.get('N_THREADS', str(torch.get_num_threads()))
 
 import json
-import torch
 from transformers import AutoTokenizer, AutoModelForCausalLM
 from accelerate import Accelerator
 from transformers import BitsAndBytesConfig
@@ -229,12 +231,12 @@ class MyModel:
     """
     
 
-    def __init__(self, num_processes: int = 2, threads_per_proc: int = 8):
+    def __init__(self, threads_per_proc: int = 8):
         # self.get_model()
         self.counter = 0
         self.total_time = 0
-        self.num_processes = num_processes
-        self.threads_per_proc = threads_per_proc
+        self.num_processes = int(os.environ.get('N_PROCESS', '4'))
+        self.threads_per_proc = int(os.environ.get('N_THREADS', '8'))
 
         print("Available models in cache dir:")
         print(os.listdir(os.environ['MODEL_CACHE_DIR']))
