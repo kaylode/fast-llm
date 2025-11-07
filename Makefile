@@ -90,10 +90,9 @@ else
 		-e DEV=1 \
 		-e LLM_HOST=g128 \
 		-e LLM_PORT=30000 \
-		-e LLAMA_HOST=localhost \
+		-e LLAMA_HOST=127.0.0.1 \
 		-e LLAMA_PORT=8081 \
 		-e WANDB_API_KEY=$(WANDB_API_KEY) \
-		-e BENCHMARK_MODE=benchmark-0511-gguf \
 		-v $$(pwd)/data:/app/src/data \
 		-v $$(pwd)/models:/app/models \
 		-v $$(pwd)/benchmark.py:/app/src/benchmark.py \

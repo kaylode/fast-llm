@@ -12,7 +12,11 @@ os.environ['MODEL_CACHE_DIR'] = os.environ.get('MODEL_CACHE_DIR', r'/app/models'
 os.environ['DEV'] = os.environ.get('DEV', '0')
 os.environ['MODEL_NAME'] = os.environ.get('MODEL_NAME', 'google/gemma-3-4b-it')
 
+
 from .llamafile_setup import llamafile_setup, llamafile_test, llamafile_test2, llamafile_call
+
+CTX_SIZE = int(os.environ.get('CTX_SIZE', '2048'))
+N_PROCESS = int(os.environ.get('N_PROCESS', '4'))
 
 
 class MyModel:
@@ -40,15 +44,21 @@ class MyModel:
 
 	def __call__(self, questions):
 		print(f"Received {len(questions)} questions for inference.")
+		all_questions = []
+		# trim long questions to fit in context - 100 (100 tokens for answer)
+		for q in questions:
+			question = q['question']
+			if len(question.split(' ')) > CTX_SIZE - 100:
+				question = ' '.join(question.split()[-(CTX_SIZE - 100):])
+			all_questions.append({'questionID': q['questionID'], 'question': question})
+
+
 		results = llamafile_call(
 			system_prompt=self.SYSTEM_PROMPT,
-			questions=[self.PROMPT.format(question=q['question']) for q in questions],
+			questions=all_questions,
 			max_workers=16
 		)
 
-		if os.environ.get('DEV', '0') == '1':
-			for r, q in zip(results, questions):
-				r['questionID'] = q['questionID']
 		return results
 
 
