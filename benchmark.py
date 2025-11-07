@@ -16,7 +16,7 @@ from fastllm_evaluation.utilities import seed_everything
 
 version = '0511'
 NUM_SAMPLES = None
-mode = os.getenv('BENCHMARK_MODE', 'latency-benchmark')
+mode = 'latency-benchmark'
 # mode = f'benchmark-{version}-gguf'
 # mode = 'submission'
 
@@ -100,11 +100,20 @@ def run_evaluation(args: DictConfig):
         os.environ['FUSE_LAYERS'] = str(args.model.fuse_layers)
         exp_name += f"-FuseLayers"
         tags.append(f"FUSE_LAYERS:{str(args.model.fuse_layers)}")
-
     if 'batch_size' in args.model and str(args.model.batch_size) not in ['0', '1']:
         os.environ['BATCH_SIZE'] = str(args.model.batch_size)
         exp_name += f"-BatchSize{args.model.batch_size}"
         tags.append(f"BATCH_SIZE:{str(args.model.batch_size)}")
+    if 'gguf_file' in args.model and str(args.model.gguf_file) != '0':
+        os.environ['GGUF_FILE'] = str(args.model.gguf_file)
+    if 'gguf_q' in args.model and str(args.model.gguf_q) != '0':
+        os.environ['GGUF_Q'] = str(args.model.gguf_q)
+        exp_name += f"-Q{args.model.gguf_q}"
+        tags.append(f"GGUF_Q:{str(args.model.gguf_q)}")
+    if 'n_proc' in args.model and str(args.model.n_proc) != '0':
+        os.environ['N_PROCESS'] = str(args.model.n_proc)
+        exp_name += f"-NProcess{args.model.n_proc}"
+        tags.append(f"N_PROCESS:{str(args.model.n_proc)}")
 
     print("Loading pipeline")
     pipeline = loadPipeline()
