@@ -8,7 +8,7 @@ ENGINE ?= docker
 UDOCKER ?= udocker
 
 ifeq ($(ENGINE),udocker)
-IMAGE ?= nhtlongcs/fast-llm:latest
+IMAGE ?= $(DOCKERHUB_USERNAME)/fast-llm:latest
 else
 IMAGE ?= fast-llm:llamafile
 endif
@@ -86,7 +86,7 @@ ifeq ($(ENGINE),docker)
 		$(IMAGE) \
 		/bin/bash
 else
-	taskset -c 0-15 bash -c " ulimit -v $$((128*1024*1024)) &&  $(UDOCKER) run --rm \
+	taskset -c 0-15 bash -c " ulimit -v $$((128*1024*1024)) && $(UDOCKER) run --rm \
 		-e DEV=1 \
 		-e LLM_HOST=g128 \
 		-e LLM_PORT=30000 \

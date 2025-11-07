@@ -19,6 +19,8 @@ BATCH_SIZE = os.environ.get('BATCH_SIZE', '2048')
 CTX_SIZE = os.environ.get('CTX_SIZE', '2048')
 N_PROCESS = os.environ.get('N_PROCESS', '4')
 # q4_k_m
+CTX_SIZE = os.environ.get('CTX_SIZE', '2048')
+N_PROCESS = os.environ.get('N_PROCESS', '4')
 
 def llamafile_setup():
     model_name = os.environ.get('MODEL_NAME', 'google/gemma-3-4b-it')
@@ -27,6 +29,10 @@ def llamafile_setup():
     quantization_type = os.environ.get('GGUF_Q', 'fp16')
 
     cache_dir = os.environ.get('MODEL_CACHE_DIR', r'/app/models')
+    if 'DEV' in os.environ and os.environ['DEV'] == '1':
+        model_name = os.path.join(cache_dir, model_name.split('/')[-1])
+        cache_dir = None
+    
     print(f"Loading model `{model_name}` from cache dir `{cache_dir}`")
     tokenizer = AutoTokenizer.from_pretrained(
         pretrained_model_name_or_path=model_name,
