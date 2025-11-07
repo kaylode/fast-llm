@@ -11,8 +11,8 @@ from transformers import AutoTokenizer, AutoModelForCausalLM
 from .utils import ls_l
 from .convert_hf_to_gguf import convert_hf_to_gguf
 
-LLAMA_HOST = os.environ.get('LLAMA_HOST', '127.0.0.1')
-LLAMA_PORT = os.environ.get('LLAMA_PORT', '8080')
+os.environ['LLAMA_HOST'] = os.environ.get('LLAMA_HOST', '127.0.0.1')
+os.environ['LLAMA_PORT'] = os.environ.get('LLAMA_PORT', '8080')
 os.environ['GGUF_FILE'] = os.environ.get('GGUF_FILE', "0")  # '1' or '0' # pip install "gguf==0.17.1"
 os.environ['GGUF_Q'] = os.environ.get('GGUF_Q', "f16")  # '1' or '0' # pip install "gguf==0.17.1"
 os.environ['BATCH_SIZE'] = os.environ.get('BATCH_SIZE', '2048')
