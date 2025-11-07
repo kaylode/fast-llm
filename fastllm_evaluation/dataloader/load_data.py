@@ -319,9 +319,9 @@ def load_latency_benchmark_questions(version: str = '0511', num_samples: int = 3
     
     # df = pd.read_csv(f'data/final/top_32_longest_questions.csv')
     # sample randomly 10 questions
-    if num_samples is not None:
-        df = df.sample(n=num_samples, random_state=42).reset_index(drop=True)
-    questions = df.to_dict(orient='records')
+    # if num_samples is not None:
+    #     df = df.sample(n=num_samples, random_state=42).reset_index(drop=True)
+    # questions = df.to_dict(orient='records')
     return questions
 
 if __name__ == "__main__":

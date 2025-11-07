@@ -7,18 +7,21 @@ os.environ['TRANSFORMERS_OFFLINE'] = '1'
 
 ## Adjust these when submitting to leaderboard
 ## During local testing, these can be overriden by setting in the .env file
+from .llamafile_setup import llamafile_setup, llamafile_test, llamafile_test2, llamafile_call
+
 os.environ['SRC_CACHE_DIR'] = os.environ.get('SRC_CACHE_DIR', r'/app/src')
 os.environ['MODEL_CACHE_DIR'] = os.environ.get('MODEL_CACHE_DIR', r'/app/models')
 os.environ['DEV'] = os.environ.get('DEV', '0')
 os.environ['MODEL_NAME'] = os.environ.get('MODEL_NAME', 'google/gemma-3-4b-it')
 
-
-from .llamafile_setup import llamafile_setup, llamafile_test, llamafile_test2, llamafile_call
-
 os.environ['BATCH_SIZE'] = os.environ.get('BATCH_SIZE', '2048')
 os.environ['CTX_SIZE'] = os.environ.get('CTX_SIZE', '2048')
 os.environ['N_PROCESS'] = os.environ.get('N_PROCESS', '4')
 os.environ['MAX_NEW_TOKENS'] = os.environ.get('MAX_NEW_TOKENS', '100')
+os.environ['GGUF_FILE'] = os.environ.get('GGUF_FILE', "0")  # '1' or '0' # pip install "gguf==0.17.1"
+os.environ['GGUF_Q'] = os.environ.get('GGUF_Q', "f16")  # '1' or '0' # pip install "gguf==0.17.1"
+os.environ['LLAMA_HOST'] = os.environ.get('LLAMA_HOST', '127.0.0.1')
+os.environ['LLAMA_PORT'] = os.environ.get('LLAMA_PORT', '8080')
 
 class MyModel:
 	# PROMPT = 'provide a brief answer to the following question: {question}'
