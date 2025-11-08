@@ -217,7 +217,7 @@ def load_questions(name:str, num_samples: int = None):
     return questions
 
 
-def load_history_questions():
+def load_history_questions(num_samples: int = None):
     data1 = load_questions('world_history_1500')
     data2 = load_questions('sat_history')
 
@@ -257,11 +257,12 @@ def load_history_questions():
             })
 
     questions = (
-        np.random.choice(data1, 10).tolist() + np.random.choice(data2, 10).tolist() + np.random.choice(data3, 10).tolist() + np.random.choice(data4, 10).tolist()
+        np.random.choice(data1, num_samples).tolist() + np.random.choice(data2, num_samples).tolist() + np.random.choice(data3, num_samples).tolist() + np.random.choice(data4, 10).tolist()
     )
+    random.shuffle(questions)
     return questions
 
-def load_geography_questions():
+def load_geography_questions(num_samples: int = None):
     data = load_questions('geography100000')
 
     data_ = pd.read_csv("data/simpleqa/simpleqa_verified.csv")
@@ -302,12 +303,13 @@ def load_geography_questions():
     data3 = load_questions('georag_qa')
 
     questions = (
-        np.random.choice(data, 10).tolist() + np.random.choice(data1, 10).tolist() + np.random.choice(data2, 10).tolist()  + np.random.choice(data3, 10).tolist()
+        np.random.choice(data, num_samples).tolist() + np.random.choice(data1, num_samples).tolist() + np.random.choice(data2, num_samples).tolist()  + np.random.choice(data3, num_samples).tolist()
     )
+    random.shuffle(questions)
 
     return questions
 
-def load_math_questions():
+def load_math_questions(num_samples):
     data1 = load_questions('algebra')
     data2 = datasets.load_dataset("cais/mmlu", "all")
 
@@ -334,7 +336,8 @@ def load_math_questions():
                 'answer': answer_text
             })
 
-    all_questions = np.random.choice(data1, 10).tolist() + np.random.choice(questions, 10).tolist()
+    all_questions = np.random.choice(data1, num_samples).tolist() + np.random.choice(questions, num_samples).tolist()
+    random.shuffle(all_questions)
 
     return all_questions
 
@@ -342,6 +345,7 @@ def load_benchmark_questions(version: str = '0311', **kwargs):
     df = pd.read_csv(f'data/final/questions_{version}.csv')
     questions = df.to_dict(orient='records')
     return questions
+    
 
 def load_latency_benchmark_questions(version: str = '0511', num_samples: int = 32):
 
