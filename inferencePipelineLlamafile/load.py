@@ -57,11 +57,10 @@ Instructions:
 				question = ' '.join(question.split()[-(question_max_length):])
 			all_questions.append({'questionID': q['questionID'], 'question': question})
 
-
 		results = llamafile_call(
 			system_prompt=self.SYSTEM_PROMPT,
 			questions=all_questions,
-			max_workers=16
+			max_workers=4
 		)
 
 		print(results)
