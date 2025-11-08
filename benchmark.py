@@ -14,10 +14,10 @@ from fastllm_evaluation.metrics import MetricEvaluation
 from fastllm_evaluation.dataloader import load_benchmark_questions, load_latency_benchmark_questions
 from fastllm_evaluation.utilities import seed_everything
 
-version = '0711'
+version = '0811'
 NUM_SAMPLES = None
 # mode = 'latency-benchmark'
-mode = f'benchmark-{version}-gguf'
+mode = f'benchmark-{version}-gguf-10words-newjudge'
 # mode = 'submission'
 
 if mode.startswith('latency'):
