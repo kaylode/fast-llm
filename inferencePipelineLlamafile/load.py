@@ -35,15 +35,18 @@ Instructions:
 - If the question is multiple choice, respond only with the correct option letter or text.
 - If the question is math-related, you may reason briefly but then output the final numeric or symbolic answer.
 - Do not include phrases like “The answer is…”, just the answer itself.
-- Keep the response as short as possible"""
+- Keep the response as short as possible
+- Keep the answer to ten words or less"""
 	# SYSTEM_PROMPT = "You are a helpful assistant that provides concise answers to questions."
 	PROMPT = 'Please provide a brief answer to the following question: {question}'
  
 	def __init__(self):
-		status_code = llamafile_setup()
+		status_code, process = llamafile_setup()
 		if not status_code:
 			raise RuntimeError("LlamaFile server failed to start.")
 		
+		self.process = process
+		print("LlamaFile server started successfully.")
 		# llamafile_test2()
 
 	def __call__(self, questions):
@@ -66,6 +69,23 @@ Instructions:
 		print(results)
 
 		return results
+	
+	def __del__(self):
+		print("Shutting down LlamaFile server...")
+		try:
+			self.process.terminate()
+			self.process.wait(timeout=10)
+			print("LlamaFile server shut down successfully.")
+		except subprocess.TimeoutExpired:
+			print("LlamaFile server did not shut down in time.")
+		except subprocess.CalledProcessError as e:
+			print(f"Error shutting down LlamaFile server: {e}")
+
+		try:
+			if self.process.poll() is None:  # still running
+				self.process.kill()
+		except Exception as e:
+			print(f"Error killing LlamaFile server process: {e}")
 
 
 def loadPipeline():

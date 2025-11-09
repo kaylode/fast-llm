@@ -128,7 +128,12 @@ def llamafile_setup():
     # )
 
     print(f"Setting up llamafile server with: N_PROCESS= {os.environ['N_PROCESS']}; CTX_SIZE={os.environ['CTX_SIZE']} BS={os.environ['BATCH_SIZE']} N_THREADS=16...")
-    with open(osp.join('/tmp/', "llamafile_server.log"), "w") as f:
+    
+    if os.environ.get('DEV', '0') == '1':
+        log_dir = '/app/src/inferencePipeline'
+    else:
+        log_dir = '/tmp'
+    with open(osp.join(log_dir, "llamafile_server.log"), "w") as f:
         process = subprocess.Popen(
             f"./{saved_gguf_file}.llamafile --server --nobrowser --parallel {os.environ['N_PROCESS']} --threads-batch 16 --threads 16 --host {os.environ['LLAMA_HOST']} --port {os.environ['LLAMA_PORT']} --temp 1.0 -to 1800 -cb -c {os.environ['CTX_SIZE']} -b {os.environ['BATCH_SIZE']} --verbose",
             shell=True, executable="/bin/bash",
