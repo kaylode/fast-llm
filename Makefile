@@ -7,11 +7,8 @@
 ENGINE ?= docker
 UDOCKER ?= udocker
 
-ifeq ($(ENGINE),udocker)
-IMAGE ?= nhtlongcs/fast-llm:latest
-else
-IMAGE ?= fast-llm:latest
-endif
+IMAGE ?= $(DOCKERHUB_USERNAME)/fast-llm:latest
+
 
 help:
 	@echo "Available commands:"
@@ -44,13 +41,13 @@ endif
 run:
 ifeq ($(ENGINE),docker)
 	docker run --rm \
-		--cpus="8" \
+		--cpuset-cpus="0-15" \
 		--memory="128g" \
-		-e DEV=1 \
-		-v $$(pwd)/models:/app/models:ro \
-		-v $$(pwd)/run.py:/app/run.py:ro \
-		-v $$(pwd)/inferencePipeline:/app/inferencePipeline:ro \
-		$(IMAGE)
+		-v $$(pwd)/cache-hf:/app/models:ro \
+		-v $$(pwd)/run.py:/app/src/run.py:ro \
+		-v $$(pwd)/submissions/submission1109:/app/src/inferencePipeline:rw \
+		-w /app/src \
+		$(IMAGE) 
 else
 	$(UDOCKER) run --rm \
 		-e DEV=1 \
@@ -60,6 +57,47 @@ else
 		-w /app \
 		$(IMAGE) 
 # DEBUGLINE: bash -c "echo '📁 /app structure:' && find /app -maxdepth 2 -type f -o -type d"
+endif
+
+
+debug:
+ifeq ($(ENGINE),docker)
+	docker run --rm -it \
+		--cpuset-cpus="0-15" \
+		--memory="128g" \
+		--network host \
+		-e DEV=1 \
+		-e LLM_HOST=localhost \
+		-e LLM_PORT=30000 \
+		-e LLAMA_HOST=localhost \
+		-e LLAMA_PORT=8081 \
+		-e WANDB_API_KEY=$(WANDB_API_KEY) \
+		-v $$(pwd)/data:/app/src/data:ro \
+		-v $$(pwd)/models:/app/models:ro \
+		-v $$(pwd)/fastllm_evaluation:/app/src/fastllm_evaluation:rw \
+		-v $$(pwd)/benchmark.py:/app/src/benchmark.py:rw \
+		-v $$(pwd)/inferencePipelineLlamafile:/app/src/inferencePipeline:rw \
+		-v $$(pwd)/run.sh:/app/src/run.sh:rw \
+		-v $$(pwd)/results:/app/src/results \
+		-w /app/src \
+		$(IMAGE)
+else
+	taskset -c 0-15 bash -c " ulimit -v $$((128*1024*1024)) && $(UDOCKER) run --rm \
+		-e DEV=1 \
+		-e LLM_HOST=g128 \
+		-e LLM_PORT=30000 \
+		-e LLAMA_HOST=127.0.0.1 \
+		-e LLAMA_PORT=8081 \
+		-e WANDB_API_KEY=$(WANDB_API_KEY) \
+		-v $$(pwd)/data:/app/src/data \
+		-v $$(pwd)/models:/app/models \
+		-v $$(pwd)/benchmark.py:/app/src/benchmark.py \
+		-v $$(pwd)/inferencePipelineLlamafile:/app/src/inferencePipeline \
+		-v $$(pwd)/run.sh:/app/src/run.sh \
+		-v $$(pwd)/results:/app/src/results \
+		-w /app \
+		$(IMAGE) \
+		/bin/bash"
 endif
 
 download-models:
@@ -89,7 +127,7 @@ else
 endif
 
 zip:
-	zip -r submission.zip inferencePipeline/ run.py \
+	zip -9 -r submission.zip inferencePipeline/ run.py \
 		-x "*/__pycache__/*" "*.pyc" "*.pyo" "*/.cache/*" "*/.pytest_cache/*" "*/venv/*" "*/.venv/*" ".DS_Store"
 	@echo "Created submission.zip (excluded cache files)"
 
