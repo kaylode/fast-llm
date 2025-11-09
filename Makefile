@@ -41,13 +41,13 @@ endif
 run:
 ifeq ($(ENGINE),docker)
 	docker run --rm \
-		--cpuset-cpus="0-16" \
+		--cpuset-cpus="0-15" \
 		--memory="128g" \
 		-v $$(pwd)/cache-hf:/app/models:ro \
 		-v $$(pwd)/run.py:/app/src/run.py:ro \
-		-v $$(pwd)/submissions/submission1107:/app/src/inferencePipeline:rw \
+		-v $$(pwd)/submissions/submission1109:/app/src/inferencePipeline:rw \
 		-w /app/src \
-		$(IMAGE)
+		$(IMAGE) 
 else
 	$(UDOCKER) run --rm \
 		-e DEV=1 \
@@ -63,16 +63,18 @@ endif
 debug:
 ifeq ($(ENGINE),docker)
 	docker run --rm -it \
-		--cpuset-cpus="0-16" \
+		--cpuset-cpus="0-15" \
 		--memory="128g" \
 		--network host \
+		-e DEV=1 \
 		-e LLM_HOST=localhost \
 		-e LLM_PORT=30000 \
 		-e LLAMA_HOST=localhost \
 		-e LLAMA_PORT=8081 \
 		-e WANDB_API_KEY=$(WANDB_API_KEY) \
 		-v $$(pwd)/data:/app/src/data:ro \
-		-v $$(pwd)/cache-hf:/app/models:ro \
+		-v $$(pwd)/models:/app/models:ro \
+		-v $$(pwd)/fastllm_evaluation:/app/src/fastllm_evaluation:rw \
 		-v $$(pwd)/benchmark.py:/app/src/benchmark.py:rw \
 		-v $$(pwd)/inferencePipelineLlamafile:/app/src/inferencePipeline:rw \
 		-v $$(pwd)/run.sh:/app/src/run.sh:rw \
@@ -125,7 +127,7 @@ else
 endif
 
 zip:
-	zip -r submission.zip inferencePipeline/ run.py \
+	zip -9 -r submission.zip inferencePipeline/ run.py \
 		-x "*/__pycache__/*" "*.pyc" "*.pyo" "*/.cache/*" "*/.pytest_cache/*" "*/venv/*" "*/.venv/*" ".DS_Store"
 	@echo "Created submission.zip (excluded cache files)"
 

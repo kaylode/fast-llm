@@ -29,25 +29,24 @@ def llamafile_setup():
         cache_dir = None
     
     print(f"Loading model `{model_name}` from cache dir `{cache_dir}`")
-    tokenizer = AutoTokenizer.from_pretrained(
-        pretrained_model_name_or_path=model_name,
-        cache_dir=cache_dir
-    )
     model_init_kwargs = dict(
         pretrained_model_name_or_path=model_name,
         cache_dir=cache_dir,
         dtype=torch.float32
     )
-    model = AutoModelForCausalLM.from_pretrained(**model_init_kwargs)
-
-    # save to local directory
-    hf_saved_model = f'./exported/{model_name_stem}'
-    os.makedirs(hf_saved_model, exist_ok=True)
-    tokenizer.save_pretrained(hf_saved_model)
-    model.save_pretrained(hf_saved_model)
 
     saved_gguf_file = f"{model_name_stem}-{quantization_type}"
+
     if os.environ.get('GGUF_FILE', "0") == '0': # no gguf given, convert from hf to gguf
+        tokenizer = AutoTokenizer.from_pretrained(
+            pretrained_model_name_or_path=model_name,
+            cache_dir=cache_dir
+        )
+        model = AutoModelForCausalLM.from_pretrained(**model_init_kwargs)
+        hf_saved_model = f'./exported/{model_name_stem}'
+        os.makedirs(hf_saved_model, exist_ok=True)
+        tokenizer.save_pretrained(hf_saved_model)
+        model.save_pretrained(hf_saved_model)
         print("No GGUF file provided, converting from HuggingFace to GGUF format...")
         gguf_file = f'./exported/{model_name_stem}/{saved_gguf_file}.gguf'
         print(f"Converting model to GGUF format, saving to {gguf_file} ...")
@@ -60,7 +59,9 @@ def llamafile_setup():
         )
     else:
         gguf_file = os.environ.get('GGUF_FILE')
+        hf_saved_model = f'./exported/{model_name_stem}'
         print(f"Using provided GGUF file: {gguf_file}")
+        os.makedirs(hf_saved_model, exist_ok=True)
         # copy the gguf file to current directory
         subprocess.run(['cp', gguf_file, f'./exported/{model_name_stem}/{saved_gguf_file}.gguf'])
         gguf_file = f'./exported/{model_name_stem}/{saved_gguf_file}.gguf'
@@ -128,7 +129,11 @@ def llamafile_setup():
     # )
 
     print(f"Setting up llamafile server with: N_PROCESS= {os.environ['N_PROCESS']}; CTX_SIZE={os.environ['CTX_SIZE']} BS={os.environ['BATCH_SIZE']} N_THREADS=16...")
-    with open(osp.join('/tmp/', "llamafile_server.log"), "w") as f:
+    logdir = '/tmp/'
+    if os.environ.get('DEV', '0') == '1':
+        logdir = '/app/src/inferencePipeline/'
+
+    with open(osp.join(logdir, "llamafile_server.log"), "w") as f:
         process = subprocess.Popen(
             f"./{saved_gguf_file}.llamafile --server --nobrowser --parallel {os.environ['N_PROCESS']} --threads-batch 16 --threads 16 --host {os.environ['LLAMA_HOST']} --port {os.environ['LLAMA_PORT']} --temp 1.0 -to 1800 -cb -c {os.environ['CTX_SIZE']} -b {os.environ['BATCH_SIZE']} --verbose",
             shell=True, executable="/bin/bash",

@@ -17,7 +17,7 @@ from fastllm_evaluation.utilities import seed_everything
 version = '0811'
 NUM_SAMPLES = None
 # mode = 'latency-benchmark'
-mode = f'benchmark-{version}-gguf-10words-newjudge'
+mode = f'benchmark-{version}-gguf-50words-newjudge'
 # mode = 'submission'
 
 if mode.startswith('latency'):
@@ -172,6 +172,10 @@ def run_evaluation(args: DictConfig):
                 'answer': a['answer'],
                 'tokens_per_second': a['tokens_per_second']
             })
+
+        results = {
+            'detail': questions_answers_pairs
+        }
 
         print(questions_answers_pairs)
         
