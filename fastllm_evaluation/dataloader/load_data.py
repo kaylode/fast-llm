@@ -37,6 +37,7 @@ def load_questions(name:str, num_samples: int = None):
             item['n_answer_tokens'] = len(item['answer'].split())
             item['n_question_tokens'] = len(item['question'].split())
             item['topic'] = 'science'
+            item['question_type'] = 'multiple-choice'
     
     elif name == 'tiny_qa_benchmark':
         dataset = datasets.load_dataset("vincentkoc/tiny_qa_benchmark", split="train")
@@ -51,7 +52,8 @@ def load_questions(name:str, num_samples: int = None):
                 'question': data['text'][i],
                 'answer': data['metadata'][i]['context'],
                 'n_answer_tokens': len(data['metadata'][i]['context'].split()),
-                'n_question_tokens': len(data['text'][i].split())
+                'n_question_tokens': len(data['text'][i].split()),
+                'question_type': 'factual'
             })
         
     elif name == 'georag_qa':
@@ -66,7 +68,8 @@ def load_questions(name:str, num_samples: int = None):
                 'question': item['question'],
                 'answer': item['original_ground_truth'],
                 'n_answer_tokens': len(item['original_ground_truth'].split()),
-                'n_question_tokens': len(item['question'].split())
+                'n_question_tokens': len(item['question'].split()),
+                'question_type': 'factual'
             })
 
     elif name == 'pop-qa':
@@ -81,7 +84,8 @@ def load_questions(name:str, num_samples: int = None):
                 'question': item['question'],
                 'answer': item['possible_answers'],
                 'n_answer_tokens': len(item['possible_answers'].split()),
-                'n_question_tokens': len(item['question'].split())
+                'n_question_tokens': len(item['question'].split()),
+                'question_type': 'factual'
             })
 
     elif name == 'sat_history':
@@ -107,7 +111,8 @@ def load_questions(name:str, num_samples: int = None):
                 'question': item['question'],
                 'answer': item['answer'],
                 'n_answer_tokens': len(item['answer'].split()),
-                'n_question_tokens': len(item['question'].split())
+                'n_question_tokens': len(item['question'].split()),
+                'question_type': 'multiple-choice'
             })
     elif name == 'benchmark':
         questions = []
@@ -134,7 +139,8 @@ def load_questions(name:str, num_samples: int = None):
                 'question': data['question'][i],
                 'answer': " or ".join([f"'{text}'" for text in list(set(data['answers'][i]['text']))]),
                 'n_answer_tokens': len(list(set(data['answers'][i]['text']))[0].split()),
-                'n_question_tokens': len(data['question'][i].split())
+                'n_question_tokens': len(data['question'][i].split()),
+                'question_type': 'factual'
             })
 
     elif name == 'general-knowledge':
@@ -152,7 +158,8 @@ def load_questions(name:str, num_samples: int = None):
                 'question': data['Question'][i],
                 'answer': data['Answer'][i],
                 'n_answer_tokens': len(data['Answer'][i].split()),
-                'n_question_tokens': len(data['Question'][i].split())
+                'n_question_tokens': len(data['Question'][i].split()),
+                'question_type': 'factual'
             })
 
     elif name == 'mmlu':
@@ -181,7 +188,8 @@ def load_questions(name:str, num_samples: int = None):
                     'question': question,
                     'answer': answer_text,
                     'n_answer_tokens': len(answer_text.split()),
-                    'n_question_tokens': len(data['question'][i].split())
+                    'n_question_tokens': len(data['question'][i].split()),
+                    'question_type': 'multiple-choice'
                 })
     
     elif name == 'world_history_1500':
@@ -197,7 +205,8 @@ def load_questions(name:str, num_samples: int = None):
                 'question': data[i]['question'],
                 'answer': '.'.join(data[i]['answer'].split('.')[:2]), # only take first two sentences as answer
                 'n_answer_tokens': len('.'.join(data[i]['answer'].split('.')[:2]).split()),
-                'n_question_tokens': len(data[i]['question'].split())
+                'n_question_tokens': len(data[i]['question'].split()),
+                'question_type': 'factual'
             })
     
     elif name == 'geography100000':
@@ -211,7 +220,8 @@ def load_questions(name:str, num_samples: int = None):
                 'question': row['Question'],
                 'answer': row['Answer'],
                 'n_answer_tokens': len(row['Answer'].split()),
-                'n_question_tokens': len(row['Question'].split())
+                'n_question_tokens': len(row['Question'].split()),
+                'question_type': 'factual'
             })
 
     elif name == 'simpleqa':
@@ -227,7 +237,8 @@ def load_questions(name:str, num_samples: int = None):
                     'question': row['problem'],
                     'answer': row['answer'],
                     'n_answer_tokens': len(row['answer'].split()),
-                    'n_question_tokens': len(row['problem'].split())
+                    'n_question_tokens': len(row['problem'].split()),
+                    'question_type': 'factual'
                 })
 
     elif name == 'algebra':
@@ -244,7 +255,8 @@ def load_questions(name:str, num_samples: int = None):
                 'question': data[i]['problem'],
                 'answer': data[i]['solution'],
                 'n_answer_tokens': len(data[i]['solution'].split()),
-                'n_question_tokens': len(data[i]['problem'].split())
+                'n_question_tokens': len(data[i]['problem'].split()),
+                'question_type': 'reasoning'
             })
 
     else:
@@ -273,7 +285,8 @@ def load_history_questions(num_samples: int = None):
                 'question': row['problem'],
                 'answer': row['answer'],
                 'n_answer_tokens': len(row['answer'].split()),
-                'n_question_tokens': len(row['problem'].split())
+                'n_question_tokens': len(row['problem'].split()),
+                'question_type': 'factual'
             })
 
     data_ = datasets.load_dataset("cais/mmlu", "all")
@@ -300,13 +313,16 @@ def load_history_questions(num_samples: int = None):
                 'question': question,
                 'answer': answer_text,
                 'n_answer_tokens': len(answer_text.split()),
-                'n_question_tokens': len(data['question'][i].split())
+                'n_question_tokens': len(data['question'][i].split()),
+                'question_type': 'multiple-choice'
             })
 
-    questions = (
-        np.random.choice(data1, num_samples).tolist() + np.random.choice(data2, num_samples).tolist() + np.random.choice(data3, num_samples).tolist() + np.random.choice(data4, 10).tolist()
-    )
-    random.shuffle(questions)
+    if num_samples is not None:
+        questions = np.random.choice(data1, num_samples).tolist() + np.random.choice(data2, num_samples).tolist() + np.random.choice(data3, num_samples).tolist() + np.random.choice(data4, num_samples).tolist()
+        random.shuffle(questions)
+    else:
+        questions = data1 + data2 + data3 + data4
+
     return questions
 
 def load_geography_questions(num_samples: int = None):
@@ -323,7 +339,8 @@ def load_geography_questions(num_samples: int = None):
                 'question': row['problem'],
                 'answer': row['answer'],
                 'n_answer_tokens': len(row['answer'].split()),
-                'n_question_tokens': len(row['problem'].split())
+                'n_question_tokens': len(row['problem'].split()),
+                'question_type': 'factual'
             })
 
     data_ = datasets.load_dataset("cais/mmlu", "all")
@@ -350,19 +367,19 @@ def load_geography_questions(num_samples: int = None):
                 'question': question,
                 'answer': answer_text,
                 'n_answer_tokens': len(answer_text.split()),
-                'n_question_tokens': len(data_dict['question'][i].split())
+                'n_question_tokens': len(data_dict['question'][i].split()),
+                'question_type': 'multiple-choice'
             })
 
-    # data3 = load_questions('georag_qa')
-
-    questions = (
-        np.random.choice(data, num_samples).tolist() + np.random.choice(data1, num_samples).tolist() + np.random.choice(data2, num_samples).tolist() # + np.random.choice(data3, num_samples).tolist()
-    )
-    random.shuffle(questions)
+    if num_samples is not None:
+        questions = np.random.choice(data, num_samples).tolist() + np.random.choice(data1, num_samples).tolist() + np.random.choice(data2, num_samples).tolist() 
+        random.shuffle(questions)
+    else:
+        questions = data + data1 + data2
 
     return questions
 
-def load_math_questions(num_samples):
+def load_math_questions(num_samples=None):
     data1 = load_questions('algebra')
     data2 = datasets.load_dataset("cais/mmlu", "all")
 
@@ -389,11 +406,15 @@ def load_math_questions(num_samples):
                 'question': question,
                 'answer': answer_text,
                 'n_answer_tokens': len(answer_text.split()),
-                'n_question_tokens': len(data['question'][i].split())
+                'n_question_tokens': len(data['question'][i].split()),
+                'question_type': 'multiple-choice'
             })
 
-    all_questions = np.random.choice(data1, num_samples).tolist() + np.random.choice(questions, num_samples).tolist()
-    random.shuffle(all_questions)
+    if num_samples is not None:
+        all_questions = np.random.choice(data1, num_samples).tolist() + np.random.choice(questions, num_samples).tolist()
+        random.shuffle(all_questions)
+    else:
+        all_questions = data1 + questions
 
     return all_questions
 
@@ -412,7 +433,8 @@ def load_science_questions(num_samples: int = None):
                 'question': row['problem'],
                 'answer': row['answer'],
                 'n_answer_tokens': len(row['answer'].split()),
-                'n_question_tokens': len(row['problem'].split())
+                'n_question_tokens': len(row['problem'].split()),
+                'question_type': 'factual'
             })
 
     if num_samples is not None:
@@ -448,5 +470,19 @@ def load_latency_benchmark_questions(version: str = '0511', num_samples: int = 3
 
 if __name__ == "__main__":
 
-    questions = load_questions('all')
-    print(questions)
+    hist_questions = load_history_questions()
+    math_questions = load_math_questions()
+    geo_questions = load_geography_questions()
+    print(f"History questions: {len(hist_questions)}")
+    print(f"Math questions: {len(math_questions)}")
+    print(f"Geography questions: {len(geo_questions)}")
+
+    # df = pd.concat([
+    #     pd.DataFrame(hist_questions),
+    #     pd.DataFrame(math_questions),
+    #     pd.DataFrame(geo_questions)
+    # ], ignore_index=True)
+    # df.to_csv('data/final/all_questions.csv', index=False)
+
+    benchmark_set = load_benchmark_questions('1611')
+    print(f"Benchmark questions: {len(benchmark_set)}")
