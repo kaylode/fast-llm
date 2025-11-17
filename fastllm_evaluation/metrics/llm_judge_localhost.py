@@ -74,7 +74,6 @@ def run_batch(system_prompt, questions, candidate_answers, ground_truths):
         ],
         progress_bar=True,
     )
-    breakpoint()
     return [state['output'].strip() if 'output' in state else '' for state in states]
 
 class JudgeModelLocalHost(BaseMetric):
