@@ -28,6 +28,7 @@ def load_questions(name:str, num_samples: int = None):
             .str.cat(file['B'], sep='\nB. ')
             .str.cat(file['C'], sep='\nC. ')
             .str.cat(file['D'], sep='\nD. ')
+            .str.cat(file['E'], sep='\nE. ')
         )
         file['dataset_name'] = 'llm-science'
         file = file.rename(columns={'ground_truth':'answer'})
@@ -96,6 +97,7 @@ def load_questions(name:str, num_samples: int = None):
             .str.cat(file['B'], sep='\nB. ')
             .str.cat(file['C'], sep='\nC. ')
             .str.cat(file['D'], sep='\nD. ')
+            .str.cat(file['E'], sep='\nE. ')
         )
         file['dataset_name'] = 'sat_history'
         

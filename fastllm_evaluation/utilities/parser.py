@@ -26,9 +26,14 @@ class ResponseParser:
             # If we have more opening braces, add missing closing braces
             if open_braces > close_braces:
                 missing_braces = open_braces - close_braces
-                text = text + '\n}' * missing_braces
+                _text = text + '\n}' * missing_braces
                 # Try to find JSON again after fixing
-                json_texts = pattern.findall(text)
+                json_texts = pattern.findall(_text)
+                try:
+                    json.loads(json_texts[0])
+                except:
+                    _text = text + '\"\n' + '}' * missing_braces
+                    json_texts = pattern.findall(_text)
         
         if json_texts:
             s = re.sub(r'"(.+)":\s+"(.+)",', self.escape_unescaped_quotes, json_texts[0])
