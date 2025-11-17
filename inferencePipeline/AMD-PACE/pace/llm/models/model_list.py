@@ -20,6 +20,10 @@ _MODELS = {
     "Phi3ForCausalLM": ("phi3", "Phi3ForCausalLM"),
     "GPTJForCausalLM": ("gptj", "GPTJForCausalLM"),
     "Qwen2ForCausalLM": ("qwen2", "Qwen2ForCausalLM"),
+    "Qwen3ForCausalLM": ("qwen3", "Qwen3ForCausalLM"),
+    # "Gemma3ForCausalLM": ("gemma3", "Gemma3ForCausalLM"),
+    # HF uses ConditionalGeneration naming for some encoder-decoder/decoder-only models
+    # "Gemma3ForConditionalGeneration": ("gemma3", "Gemma3ForCausalLM"),
 }
 
 

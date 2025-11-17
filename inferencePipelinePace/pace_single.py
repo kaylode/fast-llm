@@ -8,8 +8,11 @@ import time
 
 import torch
 from transformers import AutoTokenizer
-
-import pace  # noqa: F401
+try:
+    import pace  # noqa: F401
+except ImportError:
+    from pace_setup import setup_amd_pace_modules
+    setup_amd_pace_modules()
 
 from pace.llm import (
     LLMModel,

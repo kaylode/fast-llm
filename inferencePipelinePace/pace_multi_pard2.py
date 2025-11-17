@@ -54,13 +54,11 @@ from pace.utils.logging import PACE_INFO, PACE_DEBUG, suppress_logging
 import random
 import numpy as np
 
-def decode_outputs(tokenizer, outputs):
+def decode_outputs(tokenizer, output_ids):
     """
     Decode outputs using the tokenizer and print them.
     """
-    for i, out in enumerate(outputs):
-        print(f"\nModel output[{i}]: {tokenizer.decode(out, skip_special_tokens=True)}")
-    print("-" * 80)
+    return tokenizer.decode(output_ids, skip_special_tokens=True)
 
 seed = 123
 
@@ -131,10 +129,10 @@ class LLMWorker(Worker):
             model_name,
             # dtype=torch.bfloat16,
             dtype=torch.float32,
-            # pard_config=PardSpecDecodeConfig(
-            #     model_name_or_path=pard_model_name,
-            #     num_speculative_tokens=12,
-            # ),
+            pard_config=PardSpecDecodeConfig(
+                model_name_or_path=pard_model_name,
+                num_speculative_tokens=12,
+            ),
             kv_cache_type=kv_cache_type,
             opconfig=opconfig,
         )
@@ -155,7 +153,7 @@ class LLMWorker(Worker):
         """
         Executes the language model on a given prompt and prints the result.
         """
-        batch_size = 1
+        batch_size = 1 # THIS CODE ONLY SUPPORTS BATCH SIZE 1 FOR NOW
 
         gen_kwargs = {
             "max_new_tokens": max_seq_output,
@@ -182,17 +180,19 @@ class LLMWorker(Worker):
                 "input_ids"
             ]
             input_queue.task_done()  # mark task as complete
-            start_time = time.time_ns()
+            # start_time = time.time_ns()
             with suppress_logging():
                 outputs = self.model.generate(input_ids, sampling_config)
-            end_time = time.time_ns()
-            print(decode_outputs(self.tokenizer, outputs.output_token_ids), flush=True)
-            total_time = (end_time - start_time) / (1000 * 1000 * 1000)
-            if outputs.speculative_stats:
-                time_tuple = (outputs.speculative_stats.total_speculated_tokens, total_time)
-            else:
-                time_tuple = (outputs.output_token_ids.shape[1] - input_ids.shape[1], total_time)
-            output_queue.put(time_tuple)
+            answer_ids = outputs.output_token_ids[0][len(input_ids[0]):]
+            answers = decode_outputs(self.tokenizer, answer_ids)
+            # end_time = time.time_ns()
+            # print(decode_outputs(self.tokenizer, outputs.output_token_ids), flush=True)
+            # total_time = (end_time - start_time) / (1000 * 1000 * 1000)
+            # if outputs.speculative_stats:
+            #     time_tuple = (outputs.speculative_stats.total_speculated_tokens, total_time)
+            # else:
+            #     time_tuple = (outputs.output_token_ids.shape[1] - input_ids.shape[1], total_time)
+            output_queue.put(answers)
 
 
 class LLMMultipleProcesses(MultipleProcesses):
@@ -211,6 +211,132 @@ class LLMMultipleProcesses(MultipleProcesses):
         super().__init__(workers)
 
 
+def init_instances(model_name, pard_model_name, num_of_instances, questions):
+    """
+    Initialize multiple LLM instances across available cores.
+    
+    Args:
+        model_name: Path to the main model
+        pard_model_name: Path to the PARD model for speculative decoding
+        num_of_instances: Number of instances to create
+        questions: List of questions for the dataset
+    
+    Returns:
+        dict: Contains 'cores_info' and 'init_args' for worker creation
+    """
+    # Get the number of physical cores
+    physical_cores = psutil.cpu_count(logical=False)
+
+    # Get the set of CPUs we can actually use in this container/process
+    try:
+        allowed_cpus = sorted(list(os.sched_getaffinity(0)))
+    except AttributeError:
+        nlog = psutil.cpu_count(logical=True) or 1
+        allowed_cpus = list(range(nlog))
+
+    total_cores = len(allowed_cpus)
+    print(f"Physical cores: {physical_cores}, Allowed CPUs: {allowed_cpus}")
+
+    # Prepare initialization arguments for each worker
+    init_arg_list = []
+    for i in range(num_of_instances):
+        init_arg_list.append(
+            (
+                model_name,
+                pard_model_name,
+                questions
+            )
+        )
+
+    # Distribute cores across instances
+    cores_per_instance = max(1, total_cores // max(1, num_of_instances))
+    start_core = 0
+    cores_list_per_instance = []
+    
+    for i in range(num_of_instances):
+        # For the last instance, take all remaining cores to avoid dropping extras
+        if i == num_of_instances - 1:
+            end_core = total_cores
+        else:
+            end_core = min(total_cores, start_core + cores_per_instance)
+        cores_list = allowed_cpus[start_core:end_core]
+        if not cores_list:
+            # If no cores left (more instances than cores), assign at least the first available core
+            cores_list = [allowed_cpus[i % total_cores]]
+        start_core = end_core
+        cores_list_per_instance.append(cores_list)
+
+    return {
+        'num_instances': num_of_instances,
+        'cores_list': cores_list_per_instance,
+        'init_args': init_arg_list
+    }
+
+
+def generate(instance_config, questions, max_new_tokens=256, min_new_tokens=3):
+    """
+    Generate answers for the given questions using initialized instances.
+    
+    Args:
+        instance_config: Configuration dict from init_instances
+        questions: List of questions to generate answers for
+        max_new_tokens: Maximum number of tokens to generate
+        min_new_tokens: Minimum number of tokens to generate
+    
+    Returns:
+        list: List of generated answers
+    """
+    num_of_questions = len(questions)
+    num_of_instances = instance_config['num_instances']
+    
+    # Create queues for task distribution and result collection
+    ip_queue = mp.JoinableQueue()
+    op_queue = mp.Queue()
+    
+    # Distribute questions to the queue
+    for i in range(num_of_questions):
+        ip_queue.put(i)
+
+    # Add termination signals
+    for i in range(num_of_instances):
+        ip_queue.put(None)
+
+    # Create workers with full arguments
+    workers = []
+    for i in range(num_of_instances):
+        workers.append(
+            LLMWorker(
+                i,
+                instance_config['cores_list'][i],
+                None,
+                instance_config['init_args'][i],
+                None,
+                (ip_queue, op_queue, max_new_tokens, min_new_tokens),
+            )
+        )
+
+    # Create multi-process manager and start generation
+    mul_proc = LLMMultipleProcesses(workers)
+    mul_proc.run()
+    mul_proc.join()
+    ip_queue.join()
+
+    op_queue.put(None)
+
+    # Collect results
+    total_tokens_gen = 0
+    answers = []
+
+    while True:
+        item = op_queue.get()
+        if item is None:
+            break
+        print(item)
+        print("-----------------------")
+        answers.append(item)
+    return answers
+
+
 def main():
     # Define default arguments as a dictionary
     default_args = {
@@ -225,7 +351,7 @@ def main():
     df = pd.read_csv('/app/src/inferencePipeline/sample_data.csv')
     questions = df['prompt'].tolist()[:20]
     print(questions[:3])
-    num_of_questions = len(questions)
+    
     # Convert dictionary to namespace
     args = argparse.Namespace(**default_args)
 
@@ -235,94 +361,22 @@ def main():
     max_new_tokens = int(args.max_new_tokens)
     min_new_tokens = int(args.min_new_tokens)
 
-    # Get the number of physical cores
-    physical_cores = psutil.cpu_count(logical=False)
+    # Step 1: Initialize instances configuration
+    PACE_INFO("Preparing LLM instances configuration...")
+    instance_config = init_instances(model_name, pard_model_name, num_of_instances, questions)
+    PACE_INFO(f"Configuration ready for {num_of_instances} instances")
 
-    # Get the set of CPUs we can actually use in this container/process
-    try:
-        allowed_cpus = sorted(list(os.sched_getaffinity(0)))
-    except AttributeError:
-        nlog = psutil.cpu_count(logical=True) or 1
-        allowed_cpus = list(range(nlog))
-
-    total_cores = len(allowed_cpus)
-    print(f"Physical cores: {physical_cores}, Allowed CPUs: {allowed_cpus}")
-    ip_queue = mp.JoinableQueue()
-    op_queue = mp.Queue()
-    for i in range(num_of_questions):
-        ip_queue.put(i)
-
-    for i in range(num_of_instances):
-        ip_queue.put(None)
-
-    init_arg_list = []
-    target_arg_list = []
-
-    for i in range(num_of_instances):
-        init_arg_list.append(
-            (
-                model_name,
-                pard_model_name,
-                questions
-            )
-        )
-        target_arg_list.append((ip_queue, op_queue, max_new_tokens, min_new_tokens))
-
-    cores_per_instance = physical_cores // num_of_instances
-    
-    
-    start_core = 0
-    workers = []
-    # Ensure at least one core per instance
-    cores_per_instance = max(1, total_cores // max(1, num_of_instances))
-    for i in range(num_of_instances):
-        # For the last instance, take all remaining cores to avoid dropping extras
-        if i == num_of_instances - 1:
-            end_core = total_cores
-        else:
-            end_core = min(total_cores, start_core + cores_per_instance)
-        cores_list = allowed_cpus[start_core:end_core]
-        if not cores_list:
-            # If no cores left (more instances than cores), assign at least the first available core
-            cores_list = [allowed_cpus[i % total_cores]]
-        start_core = end_core
-        workers.append(
-            LLMWorker(
-                i,
-                cores_list,
-                None,
-                init_arg_list[i],
-                None,
-                target_arg_list[i],
-            )
-        )
-
-    mul_proc = LLMMultipleProcesses(workers)
-    dt_start = time.time_ns()
-    mul_proc.run()
-    mul_proc.join()
-    ip_queue.join()
-    dt_end = time.time_ns()
-
-    PACE_INFO(f"Time taken in sec: {(dt_end - dt_start) / (1000 * 1000 * 1000)}")
-    op_queue.put(None)
-
-    total_tokens_gen = 0
-    total_time_taken = 0.0
-
-    while True:
-        item = op_queue.get()
-        if item is None:
-            break
-        PACE_DEBUG(f"Tokens : {item[0]} Time : {item[1]}")
-        total_tokens_gen += item[0]
-        total_time_taken += item[1]
-
-    throughput = (total_tokens_gen / total_time_taken) * num_of_instances
+    # Step 2: Generate answers
+    PACE_INFO("Generating answers...")
+    start = time.perf_counter()
+    answers = generate(instance_config, questions, max_new_tokens, min_new_tokens)
+    end = time.perf_counter()
+    PACE_INFO("Generation completed")
+    total_tokens_gen = sum([len(ans.split()) for ans in answers])
 
     PACE_INFO(f"Total tokens: {total_tokens_gen}")
-    PACE_INFO(f"Throughput: {throughput} tokens/sec")
-
+    PACE_INFO(f"Time taken: {end - start} seconds")
+    PACE_INFO(f"Throughput: {total_tokens_gen / (end - start)} tokens/sec")
 
 if __name__ == "__main__":
     random.seed(seed)
