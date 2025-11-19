@@ -1,5 +1,4 @@
 import os
-import time
 import json
 import subprocess
 os.environ['TF_ENABLE_ONEDNN_OPTS'] = '0'
@@ -9,6 +8,8 @@ os.environ['TRANSFORMERS_OFFLINE'] = '1'
 ## Adjust these when submitting to leaderboard
 ## During local testing, these can be overriden by setting in the .env file
 from .llamafile_setup import llamafile_setup, llamafile_test, llamafile_test2, llamafile_call
+from .routing import classify_question_topic, test_classify_question_topic
+from .coding import test_code_execution
 
 os.environ['SRC_CACHE_DIR'] = os.environ.get('SRC_CACHE_DIR', r'/app/src')
 os.environ['MODEL_CACHE_DIR'] = os.environ.get('MODEL_CACHE_DIR', r'/app/models')
@@ -19,6 +20,7 @@ os.environ['BATCH_SIZE'] = os.environ.get('BATCH_SIZE', '2048')
 os.environ['CTX_SIZE'] = os.environ.get('CTX_SIZE', '2048')
 os.environ['N_PROCESS'] = os.environ.get('N_PROCESS', '4')
 os.environ['N_WORKERS'] = os.environ.get('N_WORKERS', '16')
+os.environ['USE_FLASH_ATTENTION'] = os.environ.get('USE_FLASH_ATTENTION', '0')
 os.environ['MAX_NEW_TOKENS'] = os.environ.get('MAX_NEW_TOKENS', '100')
 os.environ['GGUF_FILE'] = os.environ.get('GGUF_FILE', "0")  # '1' or '0' # pip install "gguf==0.17.1"
 os.environ['GGUF_Q'] = os.environ.get('GGUF_Q', "f16")  # '1' or '0' # pip install "gguf==0.17.1"
@@ -26,6 +28,7 @@ os.environ['LLAMA_HOST'] = os.environ.get('LLAMA_HOST', '127.0.0.1')
 os.environ['LLAMA_PORT'] = os.environ.get('LLAMA_PORT', '8080')
 os.environ['SYSTEM_PROMPT'] = os.environ.get('SYSTEM_PROMPT', "You are ChatGPT, an AI assistant. Answer as concisely as possible.")
 os.environ['PROMPT'] = os.environ.get('PROMPT', "{question}")
+os.environ['TOPIC_ROUTING'] = os.environ.get('TOPIC_ROUTING', '0')
 
 class MyModel:
 
@@ -44,12 +47,17 @@ class MyModel:
 		self.process = process
 		print("LlamaFile server started successfully.")
 
+		# test_code_execution()
+		# test_classify_question_topic()
+
 		llamafile_test2()
 
 	def __call__(self, questions):
 		question_max_length = (int(os.environ['CTX_SIZE']) // int(os.environ['N_PROCESS'])) - int(os.environ['MAX_NEW_TOKENS'] )
 		print(f"Received {len(questions)} questions for inference.")
 		print(questions)
+		original_order = {q['questionID']: idx for idx, q in enumerate(questions)}
+
 		all_questions = []
 		# trim long questions to fit in context - 100 (100 tokens for answer)
 		for q in questions:
@@ -58,11 +66,25 @@ class MyModel:
 				question = ' '.join(question.split()[-(question_max_length):])
 			all_questions.append({'questionID': q['questionID'], 'question': question})
 
+		# Sort questions by length (longest to shortest) for better batching, keep indexes
+		# ALso by lexical order to better caching
+		if os.environ.get('SORT_QUESTIONS', '0') == '1':
+			all_questions = sorted(all_questions, key=lambda x: (len(x['question'].split()), x['question']))
+
+		if os.environ.get('TOPIC_ROUTING', '0') == '1':
+			# classify topics first, then call llamafile_call with topic-specific prompts
+			print("Using topic routing for inference.")
+			all_questions = classify_question_topic(all_questions, max_workers=int(os.environ['N_WORKERS']))
+
+
 		results,  elapsed_time, total_output_tokens = llamafile_call(
 			system_prompt=self.SYSTEM_PROMPT,
 			questions=all_questions,
 			max_workers=int(os.environ['N_WORKERS'])
 		)
+		if os.environ.get('SORT_QUESTIONS', '0') == '1':
+			# restore original order
+			results = sorted(results, key=lambda x: original_order[x['questionID']])
 
 		print(results)
 		if os.environ.get('DEV', '0') == '1':
