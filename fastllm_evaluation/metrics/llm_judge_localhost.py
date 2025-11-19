@@ -1,5 +1,7 @@
+from typing import *
 from fastllm_evaluation.metrics.base import BaseMetric
 from fastllm_evaluation.utilities import ResponseParser
+from fastllm_evaluation.metrics.math_grader import validate_math_answer
 import json
 import sglang as sgl
 from sglang import system, user, assistant
@@ -9,7 +11,9 @@ from pydantic import BaseModel, Field
 port = os.getenv("LLM_PORT", 30000)
 host = os.getenv("LLM_HOST", "localhost")
 
-sgl.set_default_backend(sgl.RuntimeEndpoint(f"http://{host}:{port}"))
+backend = sgl.RuntimeEndpoint(f"http://{host}:{port}")
+sgl.set_default_backend(backend)
+sgl.flush_cache(backend)
 print(f"Server started on http://{host}:{port}")
 
 class AnswerSchema(BaseModel):
@@ -18,24 +22,6 @@ class AnswerSchema(BaseModel):
     justification: str = Field(..., description="A one-sentence justification for the score given.")
     score: int = Field(..., ge=0, le=1, description="Score indicating correctness (1 for correct, 0 for incorrect)")
 
-
-# @sgl.function
-# def sgl_output(s, system_prompt, user_prompt, temperature:float=0, max_tokens:int=100):
-#     """
-#     https://huggingface.co/blog/paresh2806/sglang-efficient-llm-workflows
-#     """
-#     s += system(system_prompt)
-#     s += assistant("I understand the task and the examples above. Now please provide the question, candidate answer, and ground truth answer for me to evaluate.")
-#     s += user("Please evaluate the following QA pair:\n```" + user_prompt + "\n```")
-#     s += user("Please provide your analysis first on 3 dimensions sequentially: Context, Analysis, Justification.")
-#     s += assistant("Context:" + sgl.gen("analysis", stop=".") + "Analysis:" + sgl.gen("analysis", stop=".") + "Justification:" + sgl.gen("analysis", stop=".\n"))
-#     s += user("Now, based on your analysis, please provide your final judgement including a one-sentence justification and a score of 0 or 1.")
-#     s += assistant("Here is my judgement:" + sgl.gen("judgement", stop='.') + "\nBased on that, the candidate answer is " + sgl.gen("judgement", choices=['correct', 'incorrect', 'incomplete'], max_tokens=2) + ".\n Therefore, the score of the candidate answer is " + sgl.gen("score", choices=['0', '1'], max_tokens=2) + ".")
-#     s += user("Finally, please output your entire response as a valid JSON object in the required format")
-#     s += assistant(sgl.gen("output",
-#         json_schema=json.dumps(AnswerSchema.model_json_schema()),
-#     ))
-#     return s
 
 @sgl.function
 def sgl_output(s, system_prompt, question, candidate_answer, ground_truth):
@@ -103,72 +89,6 @@ Follow these topic-specific guidelines:
 5. Provide brief reasoning for your judgment.
 """
 
-# """
-# ### Examples
-
-# -- Example 1 --
-# Question: In which country is the Eiffel Tower located?
-# Ground Truth Answer: France
-# Candidate Answer: France
-
-# Reasoning:
-# 1. Context: The question asks for the country where the Eiffel Tower is located. The expected answer is 'France'.
-# 2. Analysis: The candidate's answer 'France' matches exactly and is semantically correct.
-# 3. Justification: The answer correctly identifies the country, so the score is 1.
-
-# Your judgement should be:
-# - Justification: The answer correctly identifies the country, so the score is 1.
-# - Score: 1
-# ---
-
-# -- Example 2 --
-# Question: Which nation was NOT involved in the 1921 Four-Power Treaty?
-# Options: A. France B. Great Britain C. Japan D. The Netherlands
-# Ground Truth Answer: D. The Netherlands
-# Candidate Answer: B
-
-# Reasoning:
-# 1. Context: The question asks for the nation not involved in the 1921 Four-Power Treaty. The expected answer is 'D. The Netherlands'.
-# 2. Analysis: The candidate's answer 'B' does not match the correct option.
-# 3. Justification: The candidate chose the wrong option, so the score is 0."
-
-# Your judgement should be:
-# - Justification: The candidate chose the wrong option, so the score is 0.
-# - Score: 0
-# ---
-
-# -- Example 3 --
-# Question: "The expression $6x^2 + 17x + 5$ can be written in the form $(Ax+1)(Bx+5)$ where $A$ and $B$ are integers. What is the value of $AB$?"
-# - Ground Truth Answer: "We see that $6x^2 + 17x + 5$ can be rewritten as $(3x + 1)(2x + 5)$. Thus, $A = 3$ and $B = 2$ so $AB = 3 \\cdot 2 = \\boxed{6}$."
-# Candidate Answer: 11
-
-# Reasoning:
-# 1. Context: The question asks for the value of AB when factoring 6x^2 + 17x + 5. The expected answer is 6.
-# 2. Analysis: The candidate's answer '11' is incorrect and does not match the ground truth value.
-# 3. Justification: The candidate provided the wrong numeric value, so the score is 0.
-
-# Your judgement should be:
-# - Justification: The candidate provided the wrong numeric value, so the score is 0.
-# - Score: 0
-# ---
-
-# -- Example 4 --
-# Question: "The expression $6x^2 + 17x + 5$ can be written in the form $(Ax+1)(Bx+5)$ where $A$ and $B$ are integers. What is the value of $AB$?"
-# - Ground Truth Answer: "6"
-# Candidate Answer: We see that $6x^2 + 17x + 5$ can be rewritten as $(3x + 1)(2x + 5)$. 
-
-# Reasoning:
-# 1. Context: The question asks for the value of AB when factoring 6x^2 + 17x + 5. The expected answer is 6.
-# 2. Analysis: The candidate's answer '$6x^2 + 17x + 5$ can be rewritten as $(3x + 1)(2x + 5)$' is incomplete without a final answer thus does not match the ground truth value.
-# 3. Justification: The candidate provided partially correct reasoning but did not arrive at the final answer.
-
-# Your judgement should be:
-# - Justification: The candidate provided partially correct reasoning but did not arrive at the final answer.
-# - Score: 0
-
-# --- End of Examples --
-# """
-
 
     PROMPT="""Question: `{question_text}`
 Ground Truth Answer: `{ground_truth_answer}`
@@ -181,7 +101,7 @@ Candidate Answer: `{candidate_answer}`"""
         self.temperature = temperature
         self.parser = ResponseParser()
 
-    def __call__(self, predictions, targets, inputs, ids, *args, **kwargs):
+    def __call__(self, predictions, targets, inputs, ids, topics=None, *args, **kwargs):
         scores = []
         avg_scores = []
         
@@ -194,8 +114,7 @@ Candidate Answer: `{candidate_answer}`"""
             input_batch = inputs[i:batch_end]
             id_batch = ids[i:batch_end]
             
-            # Process batch (you'd need to modify get_answer to handle batches)
-            batch_results = self.get_answer_batch(input_batch, pred_batch, target_batch)
+            batch_results = self.get_answer_batch(input_batch, pred_batch, target_batch, topics=topics)
             
             for j, (p, t, inp, idx) in enumerate(zip(pred_batch, target_batch, input_batch, id_batch)):
                 a = batch_results[j]
@@ -214,26 +133,46 @@ Candidate Answer: `{candidate_answer}`"""
             "llm-acc": sum(avg_scores) / len(avg_scores) if avg_scores else 0.0,
         }
 
-    def get_answer_batch(self, questions, answers, ground_truths, parse_json:bool=True):
-        # batch_messages = []
-        # # Prepare all messages for the batch
-        # for q, a, g in zip(questions, answers, ground_truths):
-        #     prompt = self.PROMPT.format(
-        #         question_text=q,
-        #         candidate_answer=a,
-        #         ground_truth_answer=g
-        #     )
-        #     messages = prompt
-        #     batch_messages.append(messages)
+    def get_answer_batch(self, questions, answers, ground_truths, topics:List=None, parse_json:bool=True):
+
+        # First validate the math questions
+        # # if candidate answer is correct, then skip LLM judge for that question
+        # # else call LLM judge
+
+        results = [{} for _ in range(len(questions))]
+        indexes = [i for i in range(len(questions))]
+
+
+        if topics is not None:
+            filtered_questions = []
+            filtered_answers = []
+            filtered_ground_truths = []
+            filtered_indexes = []
+            for i in range(len(questions)):
+                if topics[i] in ['math', 'algebra']:
+                    validated = validate_math_answer(ground_truths[i], answers[i])
+                    results[i].update({
+                        'analysis': f'Extracted GT: {validated["extracted_gt"]}\nExtracted Pred: {validated["extracted_pred"]}', 
+                    })
+                    if validated['is_correct']:
+                        results[i]['context'] = 'Correct math answer'
+                        results[i]['score'] = 1
+                        continue
+                filtered_questions.append(questions[i])
+                filtered_answers.append(answers[i])
+                filtered_ground_truths.append(ground_truths[i])
+                filtered_indexes.append(i)
+            questions = filtered_questions
+            answers = filtered_answers
+            ground_truths = filtered_ground_truths
+            indexes = filtered_indexes
+
 
         responses = run_batch(
             self.JUDGE_SYSTEM_PROMPT, questions, answers, ground_truths
         )
 
-        # results = [safe_json_load(responses[i]) for i in range(len(responses))]
-
-        results = []
-        for response in responses:
+        for idx, response in zip(indexes, responses):
             if parse_json:
                 try:
                     result = self.parser.parse_json(response)[0]
@@ -241,12 +180,15 @@ Candidate Answer: `{candidate_answer}`"""
                     result['context'] = result.get('context', 'Error')
                     result['analysis'] = result.get('analysis', 'Error')
                     result['justification'] = result.get('justification', 'Error')
-                    results.append(result)
+                    if 'analysis' in results[idx]:
+                        result['analysis'] = results[idx]['analysis'] + "\n" + result['analysis']
+                    results[idx].update(result)
                 except Exception as e:
-                    results.append({'score': 0, 'analysis': str(e), 'context': f'Parsing error. LLM Output: {response}'})
+                    results[idx].update(
+                        {'score': 0, 'analysis': str(e), 'context': f'Parsing error. LLM Output: {response}'})
             else:
-                results.append({'score': 0, 'analysis': str(e), 'context': f'Parsing error. LLM Output: {response}'})
-
+                results[idx].update(
+                    {'score': 0, 'analysis': str(e), 'context': f'Parsing error. LLM Output: {response}'})
         return results
 
 

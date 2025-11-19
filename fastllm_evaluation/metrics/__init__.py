@@ -25,13 +25,19 @@ class MetricEvaluation:
         predictions = []
         targets = []
         ids = []
+        topics = []
 
         for q in answers:
             inputs.append(q['question'])
             ids.append(q['questionID'])
             predictions.append(q['answer'])
             targets.append(q['ground_truth'])
+            if 'topic' in q:
+                topics.append(q['topic'])
+
+        if len(topics) != len(inputs):
+            topics = None
 
         for name, metric in self.metrics.items():
-            results.update(metric(predictions, targets, ids=ids, inputs=inputs))
+            results.update(metric(predictions, targets, ids=ids, inputs=inputs, topics=topics))
         return results
