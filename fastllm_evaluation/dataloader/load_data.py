@@ -449,25 +449,17 @@ def load_science_questions(num_samples: int = None):
 
 def load_benchmark_questions(version: str = '0311', **kwargs):
     df = pd.read_csv(f'data/final/questions_{version}.csv')
+    # reid questionIDs
+    df['questionID'] = range(len(df))
+    # df = pd.read_csv("/app/src/data/final/pre_final_benchmark/sampled_math_data.csv")
     questions = df.to_dict(orient='records')
     return questions
     
 
-def load_latency_benchmark_questions(version: str = '0511', num_samples: int = 32):
-
-    questions = [
-        {'questionID': 1, 'question': 'Explain the theory of relativity in simple terms.'},
-        {'questionID': 2, 'question': 'What are the main differences between Python and Java?'},
-        {'questionID': 3, 'question': 'How does photosynthesis work in plants?'},
-        {'questionID': 4, 'question': 'What is the significance of the Mona Lisa painting?'},
-    ]
-    questions *= 8  # Duplicate to increase number of samples
-    
-    # df = pd.read_csv(f'data/final/top_32_longest_questions.csv')
-    # sample randomly 10 questions
-    # if num_samples is not None:
-    #     df = df.sample(n=num_samples, random_state=42).reset_index(drop=True)
-    # questions = df.to_dict(orient='records')
+def load_latency_benchmark_questions(*args, **kwargs):
+    questions = pd.read_csv("data/sample/sample_data.csv")
+    questions['questionID'] = range(len(questions))
+    questions = questions.to_dict(orient='records')
     return questions
 
 if __name__ == "__main__":

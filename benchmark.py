@@ -102,6 +102,10 @@ def run_evaluation():
         exp_name += f"-Attn{attention_type}"
         tags.append(f"ATTENTION_TYPE:{attention_type}")
     
+    if get_env_var('USE_FLASH_ATTENTION', '0') != '0':
+        exp_name += f"-FlashAttn"
+        tags.append(f"USE_FLASH_ATTENTION:{get_env_var('USE_FLASH_ATTENTION')}")
+    
     if get_env_var('WARM_UP_INIT', '0') != '0':
         exp_name += f"-WarmUp"
         tags.append(f"WARM_UP_INIT:{get_env_var('WARM_UP_INIT')}")
@@ -148,6 +152,18 @@ def run_evaluation():
         exp_name += f"-Ctx{ctx_size}"
         tags.append(f"CTX_SIZE:{ctx_size}")
 
+    if get_env_var('TOPIC_ROUTING', '0') != '0':
+        exp_name += f"-TopicRouting"
+        tags.append(f"TOPIC_ROUTING:{get_env_var('TOPIC_ROUTING')}")
+
+        if get_env_var('USE_PYTHON_CODE', '0') != '0':
+            exp_name += f"-CodeExec"
+            tags.append(f"USE_PYTHON_CODE:{get_env_var('USE_PYTHON_CODE')}")
+
+    if get_env_var('SORT_QUESTIONS', '0') != '0':
+        exp_name += f"-SortQuestions"
+        tags.append(f"SORT_QUESTIONS:{get_env_var('SORT_QUESTIONS')}")
+
     print("Loading pipeline")
     pipeline = loadPipeline()
 
@@ -186,33 +202,23 @@ def run_evaluation():
             'version': version,
             'mode': mode,
         }
-        
-        # Add all model-related environment variables to config
-        env_vars_to_log = [
-            'USE_GPU', 'USE_KV_CACHE', 'USE_RAG', 'MAX_NEW_TOKENS',
-            'SPECULATIVE_DECODING', 'ASSISTANT_MODEL_NAME', 
-            'ATTENTION_TYPE', 'WARM_UP_INIT', 'TORCH_COMPILE', 'GGUF',
-            'MEMORY_EFFICIENT', 'FUSE_LAYERS', 'BATCH_SIZE', 'GGUF_FILE',
-            'GGUF_Q', 'N_PROCESS', 'CTX_SIZE'
-        ]
-        
-        for var in env_vars_to_log:
-            value = get_env_var(var, '0')
-            if value != '0':
-                config_dict[var] = value
-                
-        wandb.run.config.update(config_dict)
+        wandb.config.update(config_dict)
 
     # Save environment variables as config
     config_to_save = {}
     for key, value in os.environ.items():
         config_to_save[key] = value
+
+    if do_log_wandb:
+        wandb.run.config.update(config_to_save)
     
     with open(f'{result_folder}/config.json', 'w') as f:
         json.dump(config_to_save, f, indent=4)
 
     print(f"Number of questions loaded: {len(questions)}")
     print("Start inferencing")
+    question_orders = {q['questionID']: idx for idx, q in enumerate(questions)}
+    assert len(question_orders) == len(questions), "Duplicate questionIDs found."
     # Start 
     start_time = time.perf_counter()
     if os.environ.get('DEV', '0') == '1':
@@ -222,10 +228,14 @@ def run_evaluation():
     elapsed_time2 = time.perf_counter()- start_time
     print(f'Total inference time: {elapsed_time2:.2f} seconds')
 
+    # Order the answers according to questions
+    answers = sorted(answers, key=lambda x: question_orders[x['questionID']])
+
     if not mode.startswith('latency'):
         questions_answers_pairs = []
+        topic_scores = []
         for q, a in zip(questions, answers):
-            questions_answers_pairs.append({
+            qa_dict = {
                 'topic': q.get('topic', 'unknown'),
                 'question_type': q.get('question_type', 'unknown'),
                 'dataset_name': q.get('dataset_name', 'unknown'),
@@ -233,7 +243,29 @@ def run_evaluation():
                 'question': q['question'],
                 'ground_truth': q.get('ground_truth', q.get('answer', '')),
                 'answer': a['answer'],
-            })
+                'predicted_topic': a.get('topic', None)
+            }
+            if 'python_code' in a:
+                qa_dict['python_code'] = a['python_code']
+            if 'code_exec_error' in a:
+                qa_dict['code_exec_error'] = a['code_exec_error']
+            questions_answers_pairs.append(qa_dict)
+            q_topic = q.get('topic', 'unknown')
+            a_topic = a.get('topic', None)
+
+            if os.environ.get('TOPIC_ROUTING', '0') == '1':
+                if q_topic == a_topic or (q_topic not in ['history', 'geography', 'algebra']) or (q_topic == 'algebra' and a_topic == 'math'):
+                    topic_scores.append(1)
+                else:
+                    topic_scores.append(0)
+
+        json.dump(questions_answers_pairs, open(f'{result_folder}/answers.json', 'w'), indent=4)
+
+        if topic_scores:
+            topic_accuracy = sum(topic_scores) / len(topic_scores)
+            print(f"Topic Classification Accuracy: {topic_accuracy*100:.2f}%")
+            if do_log_wandb:
+                wandb.run.log({'topic_classification_accuracy': topic_accuracy})
 
         results = {
             'detail': questions_answers_pairs
@@ -308,6 +340,10 @@ def run_evaluation():
         results['score_per_question_types'] = score_per_question_types
         if do_log_wandb:
             wandb.run.log(score_per_question_types)
+
+        if topic_scores:
+            topic_accuracy = sum(topic_scores) / len(topic_scores)
+            results['topic_classification_accuracy'] = topic_accuracy
 
     else:
         results = {}
