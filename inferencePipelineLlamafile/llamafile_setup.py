@@ -130,19 +130,16 @@ def llamafile_setup():
     #     shell=True, executable="/bin/bash"
     # )
 
-    print(f"Setting up llamafile server with: N_PROCESS= {os.environ['N_PROCESS']}; CTX_SIZE={os.environ['CTX_SIZE']} BS={os.environ['BATCH_SIZE']} N_THREADS=16...")
+    LLAMAFILE_FLAGS = os.environ.get('LLAMAFILE_FLAGS', "")
+
+    print(f"Setting up llamafile server with: {LLAMAFILE_FLAGS}")
     logdir = '/tmp/'
     if os.environ.get('DEV', '0') == '1':
         logdir = '/app/src/inferencePipeline/'
 
-    param_str = f"--server --nobrowser --parallel {os.environ['N_PROCESS']} --threads-batch 16 --threads 16 --host {os.environ['LLAMA_HOST']} --port {os.environ['LLAMA_PORT']} --temp 1.0 -to 1800 -cb -c {os.environ['CTX_SIZE']} -b {os.environ['BATCH_SIZE']} --verbose"
-
-    if os.environ.get('USE_FLASH_ATTENTION', '0') == '1':
-        param_str += " --flash-attn"
-        
     with open(osp.join(logdir, "llamafile_server.log"), "w") as f:
         process = subprocess.Popen(
-            f"./{saved_gguf_file}.llamafile {param_str}",
+            f"./{saved_gguf_file}.llamafile {LLAMAFILE_FLAGS}",
             shell=True, executable="/bin/bash",
             stdout=f, stderr=f,
         )
@@ -150,7 +147,7 @@ def llamafile_setup():
     # threading.Thread(target=start_server, daemon=True).start()
     time.sleep(10)
 
-    print(f"LLamaFile is running on port {os.environ['LLAMA_PORT']}")
+    print(f"LLamaFile is running on port")
     # check process is running
     status = process.poll() is None
     print("server is running", status)
