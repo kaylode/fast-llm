@@ -2,7 +2,6 @@ import time
 from typing import *
 import os
 import logging
-from openai import OpenAI
 import requests
 logging.getLogger("openai").setLevel(logging.ERROR)
 logging.getLogger("httpx").setLevel(logging.ERROR)

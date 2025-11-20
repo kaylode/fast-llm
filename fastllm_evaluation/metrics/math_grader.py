@@ -63,6 +63,18 @@ def math_equal(gt_answer, predicted_answer, take_modulo: int | None = None, **kw
     if is_mcq and verify(parsed_gt, parsed_pred):
         return verify(parsed_gt, parsed_pred)
 
+    # Try unit normalization for numerical answers with units
+    gt_normalized = _normalize_units(gt_answer)
+    pred_normalized = _normalize_units(predicted_answer)
+    
+    if gt_normalized != gt_answer or pred_normalized != predicted_answer:
+        # If units were removed, try comparison
+        try:
+            if float(gt_normalized) == float(pred_normalized):
+                return True
+        except (ValueError, TypeError):
+            pass
+
     # Additional normalization step
     gt_answer = _additional_normalization(gt_answer)
     predicted_answer = _additional_normalization(predicted_answer)
@@ -93,6 +105,46 @@ def math_equal(gt_answer, predicted_answer, take_modulo: int | None = None, **kw
 
     return verify(parsed_gt, parsed_pred, **kwargs)
 
+def _clean_latex_formatting(text):
+    """Clean LaTeX formatting from extracted text"""
+    if not text:
+        return text
+    
+    # Remove common LaTeX commands
+    text = re.sub(r'\\text\{([^}]*)\}', r'\1', text)  # \text{miles} -> miles
+    text = re.sub(r'\\mathrm\{([^}]*)\}', r'\1', text)  # \mathrm{...} -> ...
+    text = re.sub(r'\\(?!sqrt|frac)[a-zA-Z]+\{([^}]*)\}', r'\1', text)  # Other \command{...} -> ... but preserve \sqrt, \frac
+    text = re.sub(r'\\\\', ' ', text)  # \\ -> space
+    text = re.sub(r'\\(?![a-zA-Z])', '', text)  # Remove backslashes not followed by letters
+    text = re.sub(r'\s+', ' ', text)  # Normalize whitespace
+    text = text.strip()
+    
+    return text
+
+def _normalize_units(text):
+    """Remove common units from numerical answers for comparison"""
+    if not text:
+        return text
+    
+    # Common units to remove
+    units = [
+        'parts', 'part', 'units', 'unit', 'items', 'item',
+        'miles', 'mile', 'km', 'kilometers', 'meters', 'm',
+        'hours', 'hour', 'minutes', 'minute', 'seconds', 'second',
+        'degrees', 'degree', '°', 'radians', 'radian',
+        'dollars', 'dollar', '$', 'cents', 'cent',
+        'percent', '%', 'percentage'
+    ]
+    
+    # Try to match number followed by unit
+    for unit in units:
+        # Match patterns like "110 parts", "110.0 parts", etc.
+        pattern = rf'^(\d+(?:\.\d+)?)\s+{re.escape(unit)}s?$'
+        match = re.match(pattern, text.strip(), re.IGNORECASE)
+        if match:
+            return match.group(1)
+    
+    return text
 
 def extract_answer(
     string: str, extract_from_boxed: bool = True, relaxed=False
@@ -102,11 +154,20 @@ def extract_answer(
     If relaxed=False: use only one method based on extract_from_boxed flag.
     """
     if relaxed:
-        return search_boxed(string) or search_multiple_regex(string)
+        result = search_boxed(string) or search_multiple_regex(string)
+    elif extract_from_boxed:
+        result = search_boxed(string)
+    else:
+        result = search_multiple_regex(string)
+    
+    # Clean LaTeX formatting from the result
+    _result = None
+    while _result != result:
+        _result = result
+        result = _clean_latex_formatting(result)
+        result = search_multiple_regex(result)
 
-    if extract_from_boxed:
-        return search_boxed(string)
-    return search_multiple_regex(string)
+    return result
 
 
 def search_regex(string: str, regex: str):
@@ -198,36 +259,3 @@ def validate_math_answer(
             **kwargs,
         )
     }
-        
-
-if __name__ == "__main__":
-    # simple test
-    # import json
-    # answer_json = json.load(open("/home/nhtlong/fast-llm-llamafile/results/benchmark-1611-pre-finale/google-gemma-3-4b-it-CPU-PromptLen12-MaxNewTokens50-GGUF-BatchSize2048-Qf16-NProcess16-Ctx8096-TopicRouting/metrics_output.json", "r"))
-    # details = answer_json['detail']
-
-    # for item in details:
-    #     gt = item['target']
-    #     pred = item['prediction']
-    #     validated = validate_math_answer(gt, pred)
-    #     print("Question:", item['question'])
-    #     print("GT:", gt)
-    #     print("Pred:", pred)
-    #     print("Extracted GT:", validated['extracted_gt'])
-    #     print("Extracted Pred:", validated['extracted_pred'])
-    #     print("Is Correct:", validated['is_correct'])
-    #     print("Old score:", item.get('score', 'N/A'))
-    #     print("-" * 50)
-    #     breakpoint()
-
-    # "target": "C. 6.0 miles",
-    #         "prediction": "Here's how to solve the problem step-by-step:\n\n1. **Calculate the total hiking time:**\n   * The members hiked for 2.4 hours.\n\n2. **Calculate the distance covered per member:**\n   * They covered 2.5 miles per hour.\n   * Total distance per member = hiking time * miles per hour\n   * Total distance per member = 2.4 hours * 2.5 miles/hour = 6 miles\n\n3. **Since the question asks how far *the members* hiked, we assume it's the total distance covered by the group.**\n   * Total distance = distance per member * number of members.  We are not given the number of members, so we assume the question is asking for the distance covered by one member.\n\nTherefore, the members hiked 6 miles.\n\n\\boxed{6.0}",
-
-    gt = "C. 6.0 miles"
-    pred = "Here's how to solve the problem step-by-step:\n\n1. **Calculate the total hiking time:**\n   * The members hiked for 2.4 hours.\n\n2. **Calculate the distance covered per member:**\n   * They covered 2.5 miles per hour.\n   * Total distance per member = hiking time * miles per hour\n   * Total distance per member = 2.4 hours * 2.5 miles/hour = 6 miles\n\n3. **Since the question asks how far *the members* hiked, we assume it's the total distance covered by the group.**\n   * Total distance = distance per member * number of members.  We are not given the number of members, so we assume the question is asking for the distance covered by one member.\n\nTherefore, the members hiked 6 miles.\n\n\\boxed{6.0}"
-    extracted_gt = extract_answer(gt, relaxed=True)
-    extracted_pred = extract_answer(pred, relaxed=True)
-    print("GT Extracted:", extracted_gt)
-    print("Pred Extracted:", extracted_pred)
-    print("Are they equal?", math_equal(extracted_gt, extracted_pred))
-     
