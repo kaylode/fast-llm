@@ -1,0 +1,56 @@
+================================================================================
+AMD-PACE VERSION INFORMATION
+Generated: November 5, 2025
+================================================================================
+
+PROJECT: AMD-PACE
+  Repository: https://github.com/nhtlongcs/fast-llm/
+  Branch: latency
+  Commit: bbee6d974cf1e4e2257687e597c2cec63229b2dc
+  Date: 2025-11-05 13:55:49 +0000
+
+================================================================================
+EXTERNAL DEPENDENCIES (3 main projects + 7 submodules = 10 total)
+================================================================================
+
+[1] FBGEMM v1.2.0
+    Commit: 625f9ce745b26119975c18f4ff185615a3b98f67
+    Date: 2025-04-09
+    Repo: https://github.com/pytorch/FBGEMM.git
+    
+    Submodules (7):
+    ├── asmjit (e5d7c0bd) - 2024-03-24
+    │   https://github.com/asmjit/asmjit.git
+    ├── composable_kernel (4a61bdd4) - 2025-04-03
+    │   https://github.com/jwfromm/composable_kernel.git
+    ├── cpuinfo (6543fec0) - 2024-03-16
+    │   https://github.com/pytorch/cpuinfo
+    ├── cutlass (3ed8d2ec) - 2025-03-26
+    │   https://github.com/jwfromm/cutlass
+    ├── googletest v1.14.0 (f8d7d77c) - 2023-08-02
+    │   https://github.com/google/googletest
+    ├── hipify_torch (42008449) - 2025-03-31
+    │   https://github.com/ROCmSoftwarePlatform/hipify_torch.git
+    └── json v3.11.3 (9cca280a) - 2023-11-28
+        https://github.com/nlohmann/json.git
+
+[2] oneDNN v3.8
+    Commit: a22ae9490dd40294e2c0181e278153d59082f549
+    Date: 2025-05-09
+    Repo: https://github.com/oneapi-src/oneDNN.git
+    Submodules: None
+
+[3] libxsmm
+    Commit: c38c752f2d6dba92ffcbecc5f40d2bd652684d00
+    Date: 2023-08-10
+    Repo: https://github.com/libxsmm/libxsmm.git
+    Submodules: None
+
+================================================================================
+BUILD CONFIGURATION FILES
+================================================================================
+cmake/BuildFBGEMM.cmake    - FBGEMM build configuration
+cmake/BuildJITBackend.cmake - oneDNN build configuration  
+cmake/BuildLIBXSMM.cmake   - libxsmm build configuration
+
+================================================================================
