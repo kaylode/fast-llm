@@ -17,7 +17,7 @@ RUN mkdir -p /app/src/data
 RUN mkdir -p /app/src/results
 
 # Copy the inference pipeline folder and run script
-COPY inferencePipeline/ /app/src/inferencePipeline/
+COPY inferencePipelineLlamafilePatch/ /app/src/inferencePipeline/
 COPY pyproject.toml /app/src/pyproject.toml
 COPY benchmark.py /app/src/benchmark.py
 COPY fastllm_evaluation/ /app/src/fastllm_evaluation/
