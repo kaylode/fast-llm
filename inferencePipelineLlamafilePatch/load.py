@@ -7,7 +7,7 @@ os.environ['TRANSFORMERS_OFFLINE'] = '1'
 
 ## Adjust these when submitting to leaderboard
 ## During local testing, these can be overriden by setting in the .env file
-from .llamafile_setup import llamafile_setup, llamafile_test, llamafile_test2, llamafile_call
+from .llamafile_setup import llamafile_setup, llamafile_call
 
 os.environ['SRC_CACHE_DIR'] = os.environ.get('SRC_CACHE_DIR', r'/app/src')
 os.environ['MODEL_CACHE_DIR'] = os.environ.get('MODEL_CACHE_DIR', r'/app/models')
