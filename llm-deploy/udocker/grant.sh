@@ -18,4 +18,4 @@ fi
 : "${CONTAINER_NAME:=gemma3-deploy}"
 
 
-udocker setup --nvidia "$CONTAINER_NAME"
+udocker setup --nvidia --force "$CONTAINER_NAME"

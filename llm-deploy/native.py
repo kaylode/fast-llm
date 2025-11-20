@@ -2,7 +2,7 @@ import requests
 
 # Initialize OpenAI-like client
 port = 30000
-host = "g129"
+host = "g128"
 
 response = requests.post(
     f"http://{host}:{port}/generate",
