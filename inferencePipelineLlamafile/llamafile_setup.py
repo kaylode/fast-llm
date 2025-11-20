@@ -133,7 +133,7 @@ def llamafile_setup():
     LLAMAFILE_FLAGS = os.environ.get('LLAMAFILE_FLAGS', "")
 
     if os.environ.get('USE_FLASH_ATTENTION', '0') == '1':
-        param_str += " --flash-attn"
+        LLAMAFILE_FLAGS += " --flash-attn"
 
     print(f"Setting up llamafile server with: {LLAMAFILE_FLAGS}")
     logdir = '/tmp/'

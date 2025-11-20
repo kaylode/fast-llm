@@ -16,7 +16,7 @@ os.environ['MODEL_CACHE_DIR'] = os.environ.get('MODEL_CACHE_DIR', r'/app/models'
 os.environ['DEV'] = os.environ.get('DEV', '0')
 os.environ['MODEL_NAME'] = os.environ.get('MODEL_NAME', 'google/gemma-3-4b-it')
 
-os.environp['USE_KV_CACHE'] = os.environ.get('USE_KV_CACHE', '0')
+os.environ['USE_KV_CACHE'] = os.environ.get('USE_KV_CACHE', '0')
 os.environ['N_WORKERS'] = os.environ.get('N_WORKERS', '16')
 os.environ['USE_FLASH_ATTENTION'] = os.environ.get('USE_FLASH_ATTENTION', '0')
 os.environ['MAX_NEW_TOKENS'] = os.environ.get('MAX_NEW_TOKENS', '100')
