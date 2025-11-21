@@ -1,3 +1,4 @@
+from typing import List
 import pandas as pd
 import json
 import random
@@ -447,11 +448,50 @@ def load_science_questions(num_samples: int = None):
     return data
 
 
+def load_chinese_questions(num_samples: int = None):
+    ds1 = datasets.load_dataset("YeungNLP/firefly-train-1.1M")
+    ds2 = datasets.load_dataset("OpenStellarTeam/Chinese-SimpleQA")
+    questions = []
+    for item in ds1['train']:
+        questions.append({
+            'dataset_name': 'firefly-train-1.1M',
+            'topic': 'chinese',
+            'questionID': item['id'],
+            'question': item['question'],
+            'answer': item['answer'],
+            'n_answer_tokens': len(item['answer'].split()),
+            'n_question_tokens': len(item['question'].split()),
+            'question_type': 'factual'
+        })
+    for item in ds2['train']:
+        questions.append({
+            'dataset_name': 'Chinese-SimpleQA',
+            'topic': 'chinese',
+            'questionID': item['id'],
+            'question': item['question'],
+            'answer': item['answer'],
+            'n_answer_tokens': len(item['answer'].split()),
+            'n_question_tokens': len(item['question'].split()),
+            'question_type': 'factual'
+        })
+
+    return questions
+
+def load_questions_from_file(file_paths: List[str]):
+    questions = []
+    for file_path in file_paths:
+        df = pd.read_csv(file_path)
+        data = df.to_dict(orient='records')
+        for item in data:
+            questions.append(item)
+    return questions
+
+
 def load_benchmark_questions(version: str = '0311', **kwargs):
     df = pd.read_csv(f'data/final/questions_{version}.csv')
     # reid questionIDs
-    df['questionID'] = range(len(df))
     # df = pd.read_csv("/app/src/data/final/pre_final_benchmark/sampled_math_data.csv")
+    df['questionID'] = range(len(df))
     questions = df.to_dict(orient='records')
     return questions
     
