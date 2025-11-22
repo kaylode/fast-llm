@@ -96,7 +96,7 @@ def init_wandb(config):
             "entity": wandb_entity,
             "project": wandb_project,
             "reinit": True,
-            "group": f"pre-finale",
+            "group": f"finale",
             "job_type": "test",
             "tags": tags,
             "resume": "allow",
@@ -195,9 +195,9 @@ def save_results(results_out_path, do_log_wandb, results, elapsed_time, total_ou
     results['avg_num_generated_tokens'] = total_output_tokens / (len(questions_answers_pairs) + 1e-8)
     results['throughput'] = total_output_tokens / elapsed_time
 
-    json.dump(results, open(f'{results_out_path}', 'w'), indent=4)
+    json.dump(results, open(f'{results_out_path}', 'w', encoding='utf-8'), indent=4, ensure_ascii=False)
     print("Evaluation Results:")
-    print(json.dumps(results, indent=4))
+    print(json.dumps(results, indent=4, ensure_ascii=False))
 
 
 

@@ -1,3 +1,4 @@
+from asyncio import timeout
 import threading
 from typing import *
 import shutil
@@ -328,6 +329,40 @@ def llamafile_call(questions: list[dict], config: ExperimentConfig):
 
     return final_results
 
+
+def test_llamacall_chinese(config):
+
+    system_prompt = config.Routers.Chinese.SYSTEM_PROMPT
+    prompt_text = "请用中文简要介绍一下人工智能的发展历史。"
+    port = config.Routers.Chinese.PORTS[0]
+    max_new_tokens = config.Routers.Chinese.MAX_NEW_TOKENS
+    completion_request_timeout = config.COMPLETION_REQUEST_TIMEOUT
+
+     # disable thinking
+    data_json = {
+        'messages':[
+            {"role": "system", "content": system_prompt},
+            {"role": "user", "content": prompt_text}
+        ],
+        "model": "LLaMA_CPP",
+        "stream": False,
+        "n_predict": max_new_tokens,
+        'max_tokens': max_new_tokens,
+        'max_completion_tokens': max_new_tokens,
+        "cache_prompt": True,
+        'temperature': 0.0,
+        'top_k': 1,
+        'min_p': 0.1,
+    }
+    completion = requests.post(
+        url=f"http://localhost:{port}/v1/chat/completions",
+        headers={"Content-Type": "application/json"},
+        json=data_json,
+        timeout=completion_request_timeout
+    )
+    output_text = completion.json()['choices'][0]['message']['content'].strip()
+    output_text = output_text.replace('<end_of_turn>', '').strip()
+    output_text = output_text.replace('<think>', '').replace('</think>', '').strip()
 
 if __name__ == '__main__':
     llamafile_setup()

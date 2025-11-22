@@ -65,7 +65,7 @@ class MetricEvaluation:
                 else:
                     topic_scores.append(0)
 
-        json.dump(questions_answers_pairs, open(f'{self.result_folder}/answers.json', 'w'), indent=4)
+        json.dump(questions_answers_pairs, open(f'{self.result_folder}/answers.json', 'w', encoding='utf-8'), indent=4, ensure_ascii=False)
 
         if topic_scores:
             topic_accuracy = sum(topic_scores) / len(topic_scores)
