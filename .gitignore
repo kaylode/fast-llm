@@ -71,6 +71,7 @@ models/
 checkpoints/
 results/
 **/analysis/
+**/chinese/
 
 # Jupyter
 .ipynb_checkpoints/
