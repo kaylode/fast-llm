@@ -68,7 +68,7 @@ def classify_question_topic_new(questions: list[dict], config: ExperimentConfig)
             continue
         
         p['topic'] = p['subject'].lower()
-        assert p['topic'] in ['math', 'algebra', 'geography', 'history', 'chinese', 'general'], f"Unknown topic: {p['topic']}"
+        # assert p['topic'] in ['math', 'algebra', 'geography', 'history', 'chinese', 'general'], f"Unknown topic: {p['topic']}"
     return questions
 
 

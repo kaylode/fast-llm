@@ -1,4 +1,3 @@
-from asyncio import timeout
 import threading
 from typing import *
 import shutil
@@ -87,12 +86,20 @@ def llamafile_setup(config: ExperimentConfig):
                 os.chmod(os.path.join(root, file), 0o755)
     # 3. Thêm vào PATH
     os.environ["PATH"] += os.pathsep + cosmos_tmp + os.pathsep + os.path.join(llamafile_tmp, "bin")
-    print("Updated PATH:", os.environ["PATH"], flush=True)
+    # print("Updated PATH:", os.environ["PATH"], flush=True)
     
+
+
     for model_dict in config.MODEL_LIST:
         model_name = model_dict['MODEL_NAME']
+        model_stem = model_name.split('/')[-1]
+        expected_output_gguf = model_stem + f'_{model_dict["GGUF_Q"]}.gguf'
+        expected_output_gguf = os.path.join('./exported/', model_stem, expected_output_gguf)
         if osp.exists(model_dict.get('GGUF_FILE', '')):
             gguf_file = model_dict['GGUF_FILE']
+        elif osp.exists(expected_output_gguf):
+            gguf_file = expected_output_gguf
+            print(f"Found existing GGUF file {gguf_file}, skipping conversion.")
         else:
             print(f"Loading model `{model_name}` from cache dir `{cache_dir}`")    
             print("No GGUF file provided, converting from HuggingFace to GGUF format...")
@@ -102,13 +109,15 @@ def llamafile_setup(config: ExperimentConfig):
     print(config.MODEL_LIST)
     
     for model_dict in config.MODEL_LIST:
-        subprocess.run(f"llamafile-convert {model_dict['GGUF_FILE']}", shell=True, check=True)
         saved_gguf_stem = model_dict['GGUF_FILE'].split('/')[-1].replace('.gguf', '')
+        if osp.exists(f'./{saved_gguf_stem}.llamafile'):
+            print(f"Found existing LlamaFile executable ./{saved_gguf_stem}.llamafile, skipping conversion.")
+        else:
+            print(f"Converting GGUF model {model_dict['GGUF_FILE']} to LlamaFile executable ...")
+            subprocess.run(f"llamafile-convert {model_dict['GGUF_FILE']}", shell=True, check=True)
         os.chmod(f'./{saved_gguf_stem}.llamafile', 0o755)
         model_dict['LLAMAFILE'] = f'./{saved_gguf_stem}.llamafile'
-        # ls_l(f"./{saved_gguf_stem}.llamafile")
-
-    logdir = '/app/src/inferencePipeline/'
+    logdir = src_cache_dir
     print('--- Starting LlamaFile server ---')
     log_files = []
     processes = []
@@ -144,6 +153,7 @@ def llamafile_setup(config: ExperimentConfig):
             )
             processes.append(process)
             i+=1
+        time.sleep(5)  # wait a bit before starting next model
 
     print("--- LlamaFile server process started, waiting for it to be ready... ---")
     # threading.Thread(target=start_server, daemon=True).start()

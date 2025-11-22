@@ -1,12 +1,13 @@
 import json
 import inspect
+import os
 
 class ExperimentConfig:
     """Experiment Configuration"""
     
     # Directory Configuration
     MODEL_CACHE_DIR = "/app/models/"
-    SRC_CACHE_DIR = "/app/src/"
+    SRC_CACHE_DIR = os.path.realpath(os.path.join(os.path.dirname(__file__), "../"))
 
     # Timeout configuration   # seconds
     COMPLETION_REQUEST_TIMEOUT = 120

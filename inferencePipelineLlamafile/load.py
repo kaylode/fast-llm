@@ -1,4 +1,8 @@
-import os
+import os 
+for dirpath, dirnames, filenames in os.walk(os.path.dirname(__file__)):
+	for filename in filenames:
+		print(os.path.abspath(os.path.join(dirpath, filename)))
+
 import json
 import subprocess
 os.environ['TF_ENABLE_ONEDNN_OPTS'] = '0'
@@ -18,8 +22,8 @@ class MyModel:
  
 	def __init__(self):
 		
-		env_vars = {k:v for k,v in os.environ.items()}
-		print(json.dumps(env_vars, indent=4))
+		# env_vars = {k:v for k,v in os.environ.items()}
+		# print(json.dumps(env_vars, indent=4))
 		
 		status_code, processes = llamafile_setup(CONFIG)
 		if not status_code:
@@ -34,7 +38,7 @@ class MyModel:
 
 	def __call__(self, questions):
 		print(f"Received {len(questions)} questions for inference.")
-		# print(questions)
+		print(questions[:10])
 		original_order = {q['questionID']: idx for idx, q in enumerate(questions)}
 
 		# Sort questions by length (longest to shortest) for better batching, keep indexes
