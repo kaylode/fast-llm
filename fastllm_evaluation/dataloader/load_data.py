@@ -275,6 +275,21 @@ def load_questions(name:str, num_samples: int = None):
                 'question_type': 'reasoning'
             })
 
+    elif name == 'chinese':
+        data = pd.read_csv('data/final/pre_final_benchmark/sampled_chinese_data.csv')
+        questions = []
+        for i, row in data.iterrows():
+            
+            questions.append({
+                'dataset_name': row['dataset_name'],
+                'subject': 'chinese',
+                'org_questionID': row['questionID'],
+                'question': row['question'],
+                'answer': row['ground_truth'],
+                'n_answer_tokens': row['n_answer_tokens'],
+                'n_question_tokens': row['n_question_tokens']
+            })
+
     else:
         raise ValueError(f"Unknown question set name: {name}")
     
@@ -408,7 +423,6 @@ def load_math_questions(num_samples=None):
         for i in range(len(data['question'])):
             subject = data['subject'][i]
             if subject not in ['elementary_mathematics','high_school_mathematics']:
-            if subject not in ['elementary_mathematics','high_school_mathematics']:
                 continue
 
             choices = data['choices'][i]
@@ -540,7 +554,8 @@ def load_benchmark_questions(version: str = '0311', **kwargs):
     questions = df.to_dict(orient='records')
     return questions
 
-def load_random_questions(version: str = None, num_samples: int = None, random_state: int=42):
+def load_random_questions(version: str = None, num_samples: int = None, random_state: int=42, add_noise: bool = False):
+
     all_questions = pd.read_csv('data/all_questions.csv')
     selected_questions_df = pd.DataFrame()
 
@@ -550,12 +565,13 @@ def load_random_questions(version: str = None, num_samples: int = None, random_s
         selected_questions_df = pd.concat([selected_questions_df, subject_selected_df])
 
     # Add noise samples from science subject
-    subject_df = all_questions[all_questions['subject']=='science']
-    subject_selected_df = subject_df.sample(n=10, random_state=random_state)
-    selected_questions_df = pd.concat([selected_questions_df, subject_selected_df]) 
+    if add_noise:
+        subject_df = all_questions[all_questions['subject']=='science']
+        subject_selected_df = subject_df.sample(n=10, random_state=random_state)
+        selected_questions_df = pd.concat([selected_questions_df, subject_selected_df]) 
 
     selected_questions_df = selected_questions_df.reset_index(drop=True)
-    selected_questions_df.to_csv(f'data/final/samples/questions_{version}_{random_state}.csv')
+    selected_questions_df.to_csv(f'data/final/samples/questions_{num_samples}s_{version}_{random_state}.csv')
     
     questions = selected_questions_df.to_dict(orient='records')
     return questions
@@ -586,5 +602,7 @@ if __name__ == "__main__":
 
 
     # Load random samples to test
-    questions = load_random_questions(num_samples=100, version=2211)
+    random_state_list = [42, 123, 456, 789, 101, 202, 303, 404, 505, 606]
+    for random_state in random_state_list:
+        questions = load_random_questions(num_samples=500, version=2211, random_state=random_state)
     # print(questions)
