@@ -13,7 +13,8 @@ class ExperimentConfig:
     # Benchmark Configuration
     # Available datasets:
     datasets = [
-        "/app/src/data/final/pre_final_benchmark/sampled_math_data.csv",
+        "/app/src/data/final/questions_1611.csv"
+        # "/app/src/data/final/pre_final_benchmark/sampled_math_data.csv",
         # "/app/src/data/final/pre_final_benchmark/sampled_hist_data.csv", 
         # "/app/src/data/final/pre_final_benchmark/sampled_geo_data.csv"
     ]
@@ -30,25 +31,28 @@ class ExperimentConfig:
     # - Qwen/Qwen3-1.7B
     # - Qwen/Qwen3-4B
 
-    NUM_INSTANCES = 1
-    NUM_SLOT_PER_INSTANCE = 4
-    BASE_PORT = 8081
+    # N_PROCESS = os.cpu_count() 
+    # NUM_INSTANCES = 1
+    # NUM_SLOT_PER_INSTANCE = min(N_PROCESS // NUM_INSTANCES, 4)
+    # --parallel {NUM_SLOT_PER_INSTANCE} --threads-batch {N_PROCESS // NUM_INSTANCES} --threads {N_PROCESS // NUM_INSTANCES}
+
+    # NUM_SLOT_PER_INSTANCE = 4
+    MAX_QUESTION_TOKENS = 406  # (ctx_size // n_process) - max_new_tokens = 8096 // 16 - 100
 
     MODEL_LIST = [
         {
-            "MODEL_NAME": "google/gemma-3-1b-it",
-            "LLAMAFILE_FLAGS": "--server --nobrowser --parallel 16 --threads-batch 16 --threads 16 --host localhost --temp 1.0 -to 1800 -cb -c 8096 -b 2048 --verbose --flash-attn",
-            "PORT": [8080],
-            "MAX_QUESTION_TOKENS": 406,  # (ctx_size // n_process) - max_new_tokens = 8096 // 16 - 100
-            "GGUF_FILE": 0, #/app/src/inferencePipeline/gemma-3-270m-it.F16.gguf
-            "GGUF_Q": 'Q4_K_M',
+            "MODEL_NAME": "google/gemma-3-4b-it",
+            "LLAMAFILE_FLAGS": "--server --nobrowser --parallel 16 --threads-batch 16 --threads 16 --host localhost --temp 1.0 -to 1800 -cb -c 8096 -b 2048 --verbose --flash-attn --mlock --no-mmap", # -ngl 9999 --gpu auto
+            "PORTS": [1234],
+            "GGUF_FILE": '0', #"/app/src/inferencePipeline/gemma-3-270m-it.F16.gguf",
+            "GGUF_Q": 'Q8_0' #'Q4_K_M',
         },
     ]
        
     
     # Routing Configuration
     # If number of question tokens exceed MAX_QUESTION_TOKENS, return DEFAULT_ANSWER
-    TOPIC_ROUTING = False
+    TOPIC_ROUTING = True
     
     class Routers:
         # Number of workers for concurrent requests
@@ -58,38 +62,38 @@ class ExperimentConfig:
             SYSTEM_PROMPT = "You are ChatGPT, an AI assistant. Answer as concisely as possible."
             PROMPT = "{question}"
             DEFAULT_ANSWER = ""  
-            MAX_NEW_TOKENS = 512
-            INSTANCES = [8080]
+            MAX_NEW_TOKENS = 50
+            PORTS = [1234]
 
         class Math:
             SYSTEM_PROMPT = "You're good at solving math. Solve the problem step-by-step and provide the final answer."
             PROMPT = "{question}"
             DEFAULT_ANSWER = ""
             MAX_NEW_TOKENS = 512
-            INSTANCES = [8080]
+            PORTS = [1234]
             USE_PYTHON_CODE = False
 
         class Geography:
             SYSTEM_PROMPT = "You are ChatGPT, an AI assistant. Answer as concisely as possible."
             PROMPT = "{question}"
             DEFAULT_ANSWER = ""  
-            MAX_NEW_TOKENS = 512
-            INSTANCES = [8080]
+            MAX_NEW_TOKENS = 50
+            PORTS = [1234]
 
         class History:
             SYSTEM_PROMPT = "You are ChatGPT, an AI assistant. Answer as concisely as possible."
             PROMPT = "{question}"
             DEFAULT_ANSWER = ""  
-            MAX_NEW_TOKENS = 512
-            INSTANCES = [8080]
+            MAX_NEW_TOKENS = 50
+            PORTS = [1234]
 
         class Chinese:
             # Chinese configuration placeholder
             SYSTEM_PROMPT = "You are ChatGPT, an AI assistant. Answer as concisely as possible."
             PROMPT = "{question}"
             DEFAULT_ANSWER = ""  
-            MAX_NEW_TOKENS = 512
-            INSTANCES = [8080]
+            MAX_NEW_TOKENS = 50
+            PORTS = [1234]
 
 def loadConfig():
     return ExperimentConfig()

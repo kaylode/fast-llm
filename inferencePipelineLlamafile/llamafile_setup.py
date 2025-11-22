@@ -18,6 +18,7 @@ from .utils import ls_l
 from .convert_hf_to_gguf import convert_hf_to_gguf
 from .routing import run_prompt_with_topic_routing
 from .config import ExperimentConfig
+import random
 
 def cache2pretrained(model_name: str, cache_dir: str, hf_saved_model: str):
     tokenizer = AutoTokenizer.from_pretrained(
@@ -63,15 +64,15 @@ def quantize_model(gguf_file: str, quantization_type: str):
     return out_gguf_file, saved_gguf_stem
 
 def llamafile_setup(config: ExperimentConfig):
-    model_name = config.MODEL_LIST[0]['MODEL_NAME']
+
+    """
+    TODO: Need to loop through instance list to convert to GGUFs,
+    currently hardcoded for single model 
+    """
     cache_dir = config.MODEL_CACHE_DIR
     src_cache_dir = config.SRC_CACHE_DIR
     
-    print(f"Loading model `{model_name}` from cache dir `{cache_dir}`")    
-    print("No GGUF file provided, converting from HuggingFace to GGUF format...")
-    
-    gguf_file, _ = prep_model(model_name=model_name, cache_dir=cache_dir, hf_saved_dir=f'./exported/')
-    
+   
     cosmos_src = osp.join(src_cache_dir, "inferencePipeline/cosmos")
     llamafile_src = osp.join(src_cache_dir, "inferencePipeline/llamafile-0.9.3")
     cosmos_tmp = "/tmp/cosmos"
@@ -89,44 +90,61 @@ def llamafile_setup(config: ExperimentConfig):
     os.environ["PATH"] += os.pathsep + cosmos_tmp + os.pathsep + os.path.join(llamafile_tmp, "bin")
     print("Updated PATH:", os.environ["PATH"], flush=True)
     
-    gguf_file, saved_gguf_stem = quantize_model(gguf_file, config.MODEL_LIST[0]['GGUF_Q'])
+    for model_dict in config.MODEL_LIST:
+        model_name = model_dict['MODEL_NAME']
+        if osp.exists(model_dict.get('GGUF_FILE', '')):
+            gguf_file = model_dict['GGUF_FILE']
+        else:
+            print(f"Loading model `{model_name}` from cache dir `{cache_dir}`")    
+            print("No GGUF file provided, converting from HuggingFace to GGUF format...")
+            gguf_file, _ = prep_model(model_name=model_name, cache_dir=cache_dir, hf_saved_dir=f'./exported/')
+            gguf_file, _ = quantize_model(gguf_file, model_dict['GGUF_Q'])
+        model_dict['GGUF_FILE'] = gguf_file
+    print(config.MODEL_LIST)
     
-    subprocess.run(f"llamafile-convert {gguf_file}", shell=True)
-    os.chmod(f'./{saved_gguf_stem}.llamafile', 0o755)
-    ls_l(f"./{saved_gguf_stem}.llamafile")
+    for model_dict in config.MODEL_LIST:
+        subprocess.run(f"llamafile-convert {model_dict['GGUF_FILE']}", shell=True, check=True)
+        saved_gguf_stem = model_dict['GGUF_FILE'].split('/')[-1].replace('.gguf', '')
+        os.chmod(f'./{saved_gguf_stem}.llamafile', 0o755)
+        model_dict['LLAMAFILE'] = f'./{saved_gguf_stem}.llamafile'
+        # ls_l(f"./{saved_gguf_stem}.llamafile")
 
     logdir = '/app/src/inferencePipeline/'
-    LLAMAFILE_FLAGS = config.MODEL_LIST[0]['LLAMAFILE_FLAGS']
     print('--- Starting LlamaFile server ---')
-    print(f"LLAMAFILE_FLAGS: {LLAMAFILE_FLAGS}")
-    BASE_PORT = config.BASE_PORT  # HARDCODE 
     log_files = []
     processes = []
-    NUM_INSTANCES = int(config.NUM_INSTANCES)
-    for i in range(NUM_INSTANCES):
-        port = BASE_PORT + i
-        log_filename = f"llamafile_server_{port}.log"
-        log_path = os.path.join(logdir, log_filename)
-        
-        # Mở file log riêng cho từng instance
-        f = open(log_path, "w")
-        log_files.append(f)
-        
-        # Đảm bảo LLAMAFILE_FLAGS của bạn ĐÃ bao gồm -t (số thread chia nhỏ)
-        # Ví dụ: Nếu máy 32 core, chạy 4 instance thì set -t 8 trong flags
-        cmd = f"./{saved_gguf_stem}.llamafile {LLAMAFILE_FLAGS} --port {port}"
-        
-        print(f" -> Starting Instance {i+1} on port {port} (Log: {log_filename})")
-        
-        process = subprocess.Popen(
-            cmd,
-            shell=True,
-            executable="/bin/bash",
-            stdout=f,
-            stderr=f,
-            preexec_fn=os.setsid 
-        )
-        processes.append(process)
+
+    i = 0
+    config.PORT_TO_MODEL = {}
+    for model_dict in config.MODEL_LIST:
+
+        for port in model_dict['PORTS']:
+            config.PORT_TO_MODEL[port] = model_dict['MODEL_NAME']
+
+            log_filename = f"llamafile_server_{port}.log"
+            log_path = os.path.join(logdir, log_filename)
+            
+            # Mở file log riêng cho từng instance
+            f = open(log_path, "w")
+            log_files.append(f)
+
+            LLAMAFILE_FLAGS = model_dict['LLAMAFILE_FLAGS']
+            # Đảm bảo LLAMAFILE_FLAGS của bạn ĐÃ bao gồm -t (số thread chia nhỏ)
+            # Ví dụ: Nếu máy 32 core, chạy 4 instance thì set -t 8 trong flags
+            cmd = f"./{model_dict['LLAMAFILE']} {LLAMAFILE_FLAGS} --port {port}"
+            
+            print(f" -> Starting Instance {i+1} on port {port} (Log: {log_filename}) with flags: {LLAMAFILE_FLAGS}")
+            
+            process = subprocess.Popen(
+                cmd,
+                shell=True,
+                executable="/bin/bash",
+                stdout=f,
+                stderr=f,
+                preexec_fn=os.setsid 
+            )
+            processes.append(process)
+            i+=1
 
     print("--- LlamaFile server process started, waiting for it to be ready... ---")
     # threading.Thread(target=start_server, daemon=True).start()
@@ -199,6 +217,18 @@ def run_prompt(
     
     return answer
 
+def get_topic_router_config(topic: str, config: ExperimentConfig):
+    if topic == 'math' or topic == 'algebra':
+        return config.Routers.Math
+    elif topic == 'geography':
+        return config.Routers.Geography
+    elif topic == 'history':
+        return config.Routers.History
+    elif topic == 'chinese':
+        return config.Routers.Chinese
+    else:
+        return config.Routers.Default
+
 
 def llamafile_call(questions: list[dict], config: ExperimentConfig):
     mapping_indices = {
@@ -207,31 +237,31 @@ def llamafile_call(questions: list[dict], config: ExperimentConfig):
     future_timeout = config.PROCESS_REQUEST_TIMEOUT 
     results = [None] * len(questions)
     
-    NUM_INSTANCES = config.NUM_INSTANCES
-    BASE_PORT = config.BASE_PORT
-    max_workers = config.NUM_SLOT_PER_INSTANCE
-    
     progress_bar = tqdm(total=len(questions), desc="Processing questions", position=0, leave=True)
     lock = threading.Lock()
 
-    with ThreadPoolExecutor(max_workers=max_workers) as executor:
+    with ThreadPoolExecutor(max_workers=config.Routers.N_WORKERS) as executor:
         futures = {}
         
         # --- Round-Robin ---
         for i, p in enumerate(questions):
-            assigned_port = BASE_PORT + (i % NUM_INSTANCES)
+
+            router_config = get_topic_router_config(p.get('topic', 'default'), config)
+            assigned_port = random.choice(router_config.PORTS) #TODO: change to load balance
             
             api_base = f"http://localhost:{assigned_port}"
+
+            model_name = config.PORT_TO_MODEL[assigned_port]
             
             # Submit task 
             future = executor.submit(run_prompt, 
                 api_base=api_base,
-                system_prompt=config.Routers.Default.SYSTEM_PROMPT,
+                system_prompt=router_config.SYSTEM_PROMPT,
                 prompt=p,
-                model_name=config.MODEL_LIST[0]['MODEL_NAME'],
-                max_question_tokens=config.MODEL_LIST[0]['MAX_QUESTION_TOKENS'],
-                default_answer=config.Routers.Default.DEFAULT_ANSWER,
-                max_new_tokens=config.Routers.Default.MAX_NEW_TOKENS,
+                model_name=model_name,
+                max_question_tokens=config.MAX_QUESTION_TOKENS,
+                default_answer=router_config.DEFAULT_ANSWER,
+                max_new_tokens=router_config.MAX_NEW_TOKENS,
                 completion_request_timeout=config.COMPLETION_REQUEST_TIMEOUT,
             )
             futures[future] = i

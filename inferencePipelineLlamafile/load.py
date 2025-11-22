@@ -69,8 +69,7 @@ class MyModel:
 		if CONFIG.TOPIC_ROUTING:
 			# classify topics first, then call llamafile_call with topic-specific prompts
 			print("Using topic routing for inference.")
-			all_questions = classify_question_topic(all_questions, max_workers=int(CONFIG.Routers.N_WORKERS))
-
+			all_questions = classify_question_topic(all_questions, config=CONFIG)
 
 		results = llamafile_call(
 			questions=all_questions,
@@ -80,7 +79,7 @@ class MyModel:
 			# restore original order
 			results = sorted(results, key=lambda x: original_order[x['questionID']])
 
-		print(results)
+		# print(results)
 		return results
 	
 	def __del__(self):

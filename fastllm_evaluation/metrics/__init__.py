@@ -87,15 +87,12 @@ class MetricEvaluation:
         total_output_tokens = calculate_total_output_tokens(answers)
 
         # Log the metrics to wandb
-        score = {k:v for k,v in results.items() if isinstance(v, (int, float))}
         save_results(results_out_path=f'{self.result_folder}/metrics_output.json', 
         **{
-            'results': score,
-            'answers': answers,
+            'results': results,
             'elapsed_time': elapsed_time,
             'total_output_tokens': total_output_tokens,
             'questions_answers_pairs': questions_answers_pairs,
-            'result_folder': self.result_folder,
             'do_log_wandb': self.do_log_wandb,
             'topic_scores': topic_scores
         })

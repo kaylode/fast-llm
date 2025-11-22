@@ -9,22 +9,24 @@ from typing import *
 from tqdm import tqdm
 from concurrent.futures import ProcessPoolExecutor, as_completed, TimeoutError
 from .coding import solve_math
+from .config import ExperimentConfig
+import random
 
 template_prompt6 ="""Solve the following math problem step by step. Make sure to put the answer (and only answer) inside \\boxed{}.\n"""
 user_prompt ="""\n{question}"""
 
 
-def classify_question_topic(questions: list[dict], max_workers: int = 16):
+def classify_question_topic(questions: list[dict], config: ExperimentConfig):
 
     mapping_indices = {
         i: q['questionID'] for i, q in enumerate(questions)
     }
-    future_timeout = int(os.environ.get('PROCESS_REQUEST_TIMEOUT', '30'))  # thêm thời gian buffer cho future
+    future_timeout = int(config.PROCESS_REQUEST_TIMEOUT)  # thêm thời gian buffer cho future
     results = [None] * len(questions)
     progress_bar = tqdm(total=len(questions), desc="Classifying topics", position=0, leave=True)
     num_errors = 0
-    with ProcessPoolExecutor(max_workers=max_workers) as executor:
-        futures = {executor.submit(_classify_question_topic, p, i): i for i, p in enumerate(questions)}
+    with ProcessPoolExecutor(max_workers=config.Routers.N_WORKERS) as executor:
+        futures = {executor.submit(_classify_question_topic, p, i, config): i for i, p in enumerate(questions)}
         for future in as_completed(futures):
             i = futures[future]
             try:
@@ -142,7 +144,7 @@ def run_prompt_with_topic_routing(prompt: dict, idx: int):
     return answer
 
 
-def _classify_question_topic(prompt: dict, idx: int):
+def _classify_question_topic(prompt: dict, idx: int, config: ExperimentConfig):
     """Enhanced version that classifies topic and routes to appropriate prompt"""
 
 
@@ -158,8 +160,8 @@ answer ::= ("math" | "geography" | "history" | "other")
 '''
         import requests
         try:
-
-            if os.getenv('MODEL_NAME').startswith('Qwen'):
+            port = random.choice(config.Routers.Default.PORTS)
+            if config.PORT_TO_MODEL[port].startswith('Qwen'):
                 # disable thinking
                 prompt_text = '/no_think ' + classification_prompt.format(question=question)
                 data_json = {
@@ -180,7 +182,7 @@ answer ::= ("math" | "geography" | "history" | "other")
                 }
 
             completion = requests.post(
-                url=f"http://{os.environ['LLAMA_HOST']}:{os.environ['LLAMA_PORT']}/v1/chat/completions",
+                url=f"http://localhost:{port}/v1/chat/completions",
                 headers={"Content-Type": "application/json"},
                 json=data_json,
                 timeout=30
@@ -190,7 +192,7 @@ answer ::= ("math" | "geography" | "history" | "other")
             topic = topic.replace('<think>', '').replace('</think>', '').strip().lower()
 
             # Validate the response
-            if topic in ['math', 'geography', 'history']:
+            if topic in ['math', 'geography', 'history', 'chinese']:
                 return topic
             else:
                 return 'general'

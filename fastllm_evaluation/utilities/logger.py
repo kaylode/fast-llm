@@ -61,7 +61,7 @@ def init_wandb(config):
     max_new_tokens = config.Routers.Default.MAX_NEW_TOKENS
     exp_name += f"-MaxNewTokens{max_new_tokens}"
 
-    if config.MODEL_LIST[0].get('GGUF_FILE', '0') != '0':
+    if str(config.MODEL_LIST[0].get('GGUF_FILE', '0')) not in ['False', '0']:
         gguf_file = config.MODEL_LIST[0].get('GGUF_FILE', '0')
         gguf_q = gguf_file.split('-')[-1].replace('.gguf', '')
         exp_name += f"-{gguf_q}"
@@ -76,9 +76,9 @@ def init_wandb(config):
         exp_name += f"-TopicRouting"
         tags.append(f"TOPIC_ROUTING:{config.TOPIC_ROUTING}")
 
-        if config.USE_PYTHON_CODE:
+        if config.Routers.Math.USE_PYTHON_CODE:
             exp_name += f"-CodeExec"
-            tags.append(f"USE_PYTHON_CODE:{config.USE_PYTHON_CODE}")
+            tags.append(f"USE_PYTHON_CODE")
 
     if config.SORT_QUESTIONS:
         exp_name += f"-SortQuestions"
@@ -130,7 +130,7 @@ def init_wandb(config):
     return result_folder, do_log_wandb
 
 
-def save_results(results_out_path, do_log_wandb, results, answers, elapsed_time, total_output_tokens, questions_answers_pairs, result_folder, topic_scores):
+def save_results(results_out_path, do_log_wandb, results, elapsed_time, total_output_tokens, questions_answers_pairs, topic_scores):
     score_per_datasets ={}
     for score_dict, item in zip(results['detail'], questions_answers_pairs):
         dataset_name = item.get('dataset_name', 'unknown')
@@ -191,11 +191,11 @@ def save_results(results_out_path, do_log_wandb, results, answers, elapsed_time,
         results['topic_classification_accuracy'] = topic_accuracy
 
 
-    results['num_samples'] = len(answers)
+    results['num_samples'] = len(questions_answers_pairs)
     results['execution_time'] = elapsed_time
-    results['execution_time_per_sample'] = results['execution_time'] / len(answers)
+    results['execution_time_per_sample'] = results['execution_time'] / len(questions_answers_pairs)
     results['num_generated_tokens'] = total_output_tokens
-    results['avg_num_generated_tokens'] = total_output_tokens / (len(answers) + 1e-8)
+    results['avg_num_generated_tokens'] = total_output_tokens / (len(questions_answers_pairs) + 1e-8)
     results['throughput'] = total_output_tokens / elapsed_time
 
     json.dump(results, open(f'{results_out_path}', 'w'), indent=4)
@@ -205,9 +205,7 @@ def save_results(results_out_path, do_log_wandb, results, answers, elapsed_time,
 
 
 def calculate_total_output_tokens(answers):
-    breakpoint()
     total_output_tokens = 0
     for ans in answers:
-        if 'output_tokens' in ans:
-            total_output_tokens += ans['output_tokens']
+        total_output_tokens += len(ans['answer'].split())
     return total_output_tokens
