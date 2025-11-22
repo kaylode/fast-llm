@@ -246,6 +246,7 @@ def run_prompt(
     return answer
 
 def get_topic_router_config(topic: str, config: ExperimentConfig):
+    topic = topic.lower()
     if topic == 'math' or topic == 'algebra':
         return config.Routers.Math
     elif topic == 'geography':
