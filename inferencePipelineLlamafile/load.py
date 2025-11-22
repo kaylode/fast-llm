@@ -1,5 +1,5 @@
 import os
-import time
+import json
 import subprocess
 os.environ['TF_ENABLE_ONEDNN_OPTS'] = '0'
 os.environ['HF_HUB_OFFLINE'] = '1'
@@ -7,74 +7,63 @@ os.environ['TRANSFORMERS_OFFLINE'] = '1'
 
 ## Adjust these when submitting to leaderboard
 ## During local testing, these can be overriden by setting in the .env file
-from .llamafile_setup import llamafile_setup, llamafile_test, llamafile_test2, llamafile_call
+from .llamafile_setup import llamafile_setup, llamafile_call
+from .routing import classify_question_topic, test_classify_question_topic, classify_question_topic_new
+from .coding import test_code_execution
 
-os.environ['SRC_CACHE_DIR'] = os.environ.get('SRC_CACHE_DIR', r'/app/src')
-os.environ['MODEL_CACHE_DIR'] = os.environ.get('MODEL_CACHE_DIR', r'/app/models')
-os.environ['DEV'] = os.environ.get('DEV', '0')
-os.environ['MODEL_NAME'] = os.environ.get('MODEL_NAME', 'google/gemma-3-4b-it')
-
-os.environ['BATCH_SIZE'] = os.environ.get('BATCH_SIZE', '2048')
-os.environ['CTX_SIZE'] = os.environ.get('CTX_SIZE', '2048')
-os.environ['N_PROCESS'] = os.environ.get('N_PROCESS', '4')
-os.environ['MAX_NEW_TOKENS'] = os.environ.get('MAX_NEW_TOKENS', '100')
-os.environ['GGUF_FILE'] = os.environ.get('GGUF_FILE', "0")  # '1' or '0' # pip install "gguf==0.17.1"
-os.environ['GGUF_Q'] = os.environ.get('GGUF_Q', "f16")  # '1' or '0' # pip install "gguf==0.17.1"
-os.environ['LLAMA_HOST'] = os.environ.get('LLAMA_HOST', '127.0.0.1')
-os.environ['LLAMA_PORT'] = os.environ.get('LLAMA_PORT', '8080')
+from .config import loadConfig
+CONFIG = loadConfig()
 
 class MyModel:
-	# PROMPT = 'provide a brief answer to the following question: {question}'
-	SYSTEM_PROMPT="""You are a concise and accurate question-answering assistant.
-Your task is to answer the question directly and briefly, without providing any explanation or extra text.
-
-Instructions:
-
-- The question will be about math, geography, or history.
-- Always give a short, factual, and correct answer — no reasoning or justification.
-- If the question is multiple choice, respond only with the correct option letter or text.
-- If the question is math-related, you may reason briefly but then output the final numeric or symbolic answer.
-- Do not include phrases like “The answer is…”, just the answer itself.
-- Keep the response as short as possible
-- Keep the answer to ten words or less"""
-	# SYSTEM_PROMPT = "You are a helpful assistant that provides concise answers to questions."
-	PROMPT = 'Please provide a brief answer to the following question: {question}'
  
 	def __init__(self):
-		status_code, process = llamafile_setup()
+		
+		env_vars = {k:v for k,v in os.environ.items()}
+		print(json.dumps(env_vars, indent=4))
+		
+		status_code, processes = llamafile_setup(CONFIG)
 		if not status_code:
 			raise RuntimeError("LlamaFile server failed to start.")
 		
-		self.process = process
+		self.processes = processes
 		print("LlamaFile server started successfully.")
-		# llamafile_test2()
+
+		# test_code_execution(CONFIG)
+		# test_classify_question_topic(CONFIG)
 
 	def __call__(self, questions):
-		question_max_length = (int(os.environ['CTX_SIZE']) // int(os.environ['N_PROCESS'])) - int(os.environ['MAX_NEW_TOKENS'] )
 		print(f"Received {len(questions)} questions for inference.")
-		all_questions = []
-		# trim long questions to fit in context - 100 (100 tokens for answer)
-		for q in questions:
-			question = q['question']
-			if len(question.split(' ')) > question_max_length:
-				question = ' '.join(question.split()[-(question_max_length):])
-			all_questions.append({'questionID': q['questionID'], 'question': question})
+		# print(questions)
+		original_order = {q['questionID']: idx for idx, q in enumerate(questions)}
+
+		# Sort questions by length (longest to shortest) for better batching, keep indexes
+		# ALso by lexical order to better caching
+		all_questions = questions[:]
+		if CONFIG.SORT_QUESTIONS:
+			all_questions = sorted(all_questions, key=lambda x: (len(x['question'].split()), x['question']))
+
+		if CONFIG.TOPIC_ROUTING:
+			# classify topics first, then call llamafile_call with topic-specific prompts
+			print("Using topic routing for inference.")
+			all_questions = classify_question_topic_new(all_questions, config=CONFIG)
 
 		results = llamafile_call(
-			system_prompt=self.SYSTEM_PROMPT,
 			questions=all_questions,
-			max_workers=4
+			config=CONFIG
 		)
+		if CONFIG.SORT_QUESTIONS:
+			# restore original order
+			results = sorted(results, key=lambda x: original_order[x['questionID']])
 
-		print(results)
-
+		# print(results)
 		return results
 	
 	def __del__(self):
 		print("Shutting down LlamaFile server...")
 		try:
-			self.process.terminate()
-			self.process.wait(timeout=10)
+			for process in self.processes:
+				process.terminate()
+				process.wait(timeout=10)
 			print("LlamaFile server shut down successfully.")
 		except subprocess.TimeoutExpired:
 			print("LlamaFile server did not shut down in time.")
@@ -82,8 +71,9 @@ Instructions:
 			print(f"Error shutting down LlamaFile server: {e}")
 
 		try:
-			if self.process.poll() is None:  # still running
-				self.process.kill()
+			for process in self.processes:
+				if process.poll() is None:  # still running
+					process.kill()
 		except Exception as e:
 			print(f"Error killing LlamaFile server process: {e}")
 
