@@ -3,19 +3,23 @@ import json
 import random
 import datasets
 import numpy as np
+import csv
+from tqdm import tqdm
 
 def load_questions(name:str, num_samples: int = None):
     # Dummy implementation for loading questions
+    # Current index to make sure the question IDs are unique when loading all questions
 
     if name == 'dummy':
         questions = [
-            {'questionID': 1, 'question': 'What is the capital of France?'},
-            {'questionID': 2, 'question': 'Who wrote "1984"?'}
+            {'org_questionID': 1, 'question': 'What is the capital of France?'},
+            {'org_questionID': 2, 'question': 'Who wrote "1984"?'}
         ]
     elif name == 'sample':
         file = pd.read_excel("data/sample/sample_questions.xlsx")
         file['dataset_name'] = 'sample'
-        file = file[['dataset_name', 'questionID', 'question', 'answer']]
+        file = file.rename(columns={'questionID': 'org_questionID'})
+        file = file[['dataset_name', 'org_questionID', 'question', 'answer']]
         file = file.to_json(orient='records')
         questions = json.loads(file)
         
@@ -31,12 +35,13 @@ def load_questions(name:str, num_samples: int = None):
         )
         file['dataset_name'] = 'llm-science'
         file = file.rename(columns={'ground_truth':'answer'})
-        file = file[['dataset_name', 'questionID', 'question', 'answer']]
+        file = file.rename(columns={'questionID': 'org_questionID'})
+        file = file[['dataset_name', 'org_questionID', 'question', 'answer']]
         questions = json.loads(file.to_json(orient='records'))
         for item in questions:
             item['n_answer_tokens'] = len(item['answer'].split())
             item['n_question_tokens'] = len(item['question'].split())
-            item['topic'] = 'science'
+            item['subject'] = 'science'
     
     elif name == 'tiny_qa_benchmark':
         dataset = datasets.load_dataset("vincentkoc/tiny_qa_benchmark", split="train")
@@ -46,8 +51,8 @@ def load_questions(name:str, num_samples: int = None):
         for i in range(len(data['text'])):
             questions.append({
                 'dataset_name': 'tiny_qa_benchmark',
-                'topic': 'general',
-                'questionID': i,
+                'subject': 'general',
+                'org_questionID': i,
                 'question': data['text'][i],
                 'answer': data['metadata'][i]['context'],
                 'n_answer_tokens': len(data['metadata'][i]['context'].split()),
@@ -58,11 +63,11 @@ def load_questions(name:str, num_samples: int = None):
         data=datasets.load_dataset('GeoGPT-Research-Project/GeoRAG-QA')['data']
 
         questions = []
-        for item in data:
+        for i, item in enumerate(data):
             questions.append({
                 'dataset_name': 'georag_qa',
-                'topic': 'geography',
-                'questionID': item['idx'],
+                'subject': 'geography',
+                'org_questionID': item['idx'],
                 'question': item['question'],
                 'answer': item['original_ground_truth'],
                 'n_answer_tokens': len(item['original_ground_truth'].split()),
@@ -73,11 +78,11 @@ def load_questions(name:str, num_samples: int = None):
         data=datasets.load_dataset('akariasai/PopQA')['test']
 
         questions = []
-        for item in data:
+        for i, item in enumerate(data):
             questions.append({
                 'dataset_name': 'pop-qa',
-                'topic': 'general',
-                'questionID': item['id'],
+                'subject': 'general',
+                'org_questionID': item['id'],
                 'question': item['question'],
                 'answer': item['possible_answers'],
                 'n_answer_tokens': len(item['possible_answers'].split()),
@@ -98,12 +103,12 @@ def load_questions(name:str, num_samples: int = None):
         file = json.loads(file.to_json(orient='records'))
 
         questions = []
-        for item in file:
+        for i, item in enumerate(file):
             if item['question'] is None: continue
             questions.append({
                 'dataset_name': 'sat_history',
-                'topic': 'history',
-                'questionID': item['id'],
+                'subject': 'history',
+                'org_questionID': item['id'],
                 'question': item['question'],
                 'answer': item['answer'],
                 'n_answer_tokens': len(item['answer'].split()),
@@ -112,12 +117,15 @@ def load_questions(name:str, num_samples: int = None):
     elif name == 'benchmark':
         questions = []
         for subset in ['sample', 'simpleqa', 'tiny_qa_benchmark', 'sat_history', 'mmlu', 'world_history_1500', 'geography100000']:
-            questions.extend(load_questions(subset, num_samples=num_samples))
+            questions.extend(load_questions(subset,
+                                            num_samples=num_samples))
 
     elif name == 'all':
         questions = []
-        for subset in ['simpleqa', 'sample', 'squad', 'llm-science', 'georag_qa', 'pop-qa', 'general-knowledge','tiny_qa_benchmark', 'sat_history', 'mmlu', 'world_history_1500', 'geography100000']:
-            questions.extend(load_questions(subset, num_samples=num_samples))
+        for subset in tqdm(['simpleqa', 'sample', 'squad', 'llm-science', 'georag_qa', 'pop-qa', 'general-knowledge','tiny_qa_benchmark',
+                            'sat_history', 'mmlu', 'world_history_1500', 'geography100000', 'chinese']):
+            questions.extend(load_questions(subset,
+                                            num_samples=num_samples))
     
     elif name == 'squad':
         dataset = datasets.load_dataset("squad", split="validation")
@@ -129,8 +137,8 @@ def load_questions(name:str, num_samples: int = None):
         for i in range(len(data['question'])):
             questions.append({
                 'dataset_name': 'squad',
-                'topic': 'general',
-                'questionID': data['id'][i],
+                'subject': 'general',
+                'org_questionID': data['id'][i],
                 'question': data['question'][i],
                 'answer': " or ".join([f"'{text}'" for text in list(set(data['answers'][i]['text']))]),
                 'n_answer_tokens': len(list(set(data['answers'][i]['text']))[0].split()),
@@ -147,8 +155,8 @@ def load_questions(name:str, num_samples: int = None):
                 continue
             questions.append({
                 'dataset_name': 'general-knowledge',
-                'topic': 'general',
-                'questionID': i,
+                'subject': 'general',
+                'org_questionID': i,
                 'question': data['Question'][i],
                 'answer': data['Answer'][i],
                 'n_answer_tokens': len(data['Answer'][i].split()),
@@ -176,8 +184,8 @@ def load_questions(name:str, num_samples: int = None):
                 question = data['question'][i] + "\nChoose from list below: \n\t" + "\n\t".join(choices)
                 questions.append({
                     'dataset_name': 'mmlu',
-                    'topic': 'algebra' if subject in ['abstract_algebra', 'elementary_mathematics','high_school_mathematics'] else 'history' if subject in ['high_school_european_history','prehistory'] else 'geography',
-                    'questionID': i,
+                    'subject': 'algebra' if subject in ['abstract_algebra', 'elementary_mathematics','high_school_mathematics'] else 'history' if subject in ['high_school_european_history','prehistory'] else 'geography',
+                    'org_questionID': i,
                     'question': question,
                     'answer': answer_text,
                     'n_answer_tokens': len(answer_text.split()),
@@ -192,8 +200,8 @@ def load_questions(name:str, num_samples: int = None):
         for i in range(len(data)):
             questions.append({
                 'dataset_name': 'world_history_1500',
-                'topic': 'history',
-                'questionID': i,
+                'subject': 'history',
+                'org_questionID': i,
                 'question': data[i]['question'],
                 'answer': '.'.join(data[i]['answer'].split('.')[:2]), # only take first two sentences as answer
                 'n_answer_tokens': len('.'.join(data[i]['answer'].split('.')[:2]).split()),
@@ -202,12 +210,13 @@ def load_questions(name:str, num_samples: int = None):
     
     elif name == 'geography100000':
         data = pd.read_csv('data/geography/geographydata_100000_expanded.csv')
+        data = data.drop_duplicates()
         questions = []
         for i, row in data.iterrows():
             questions.append({
                 'dataset_name': 'geography100000',
-                'topic': 'geography',
-                'questionID': i,
+                'subject': 'geography',
+                'org_questionID': i,
                 'question': row['Question'],
                 'answer': row['Answer'],
                 'n_answer_tokens': len(row['Answer'].split()),
@@ -219,11 +228,11 @@ def load_questions(name:str, num_samples: int = None):
         questions = []
         for i, row in data.iterrows():
             if row['topic'] in ['History', 'Geography', 'Science and technology']:
-                topic = 'history' if row['topic']=='History' else 'geography' if row['topic']=='Geography' else 'science'
+                subject = 'history' if row['topic']=='History' else 'geography' if row['topic']=='Geography' else 'science'
                 questions.append({
                     'dataset_name': 'simpleqa',
-                    'topic': topic,
-                    'questionID': row['original_index'],
+                    'subject': subject,
+                    'org_questionID': row['original_index'],
                     'question': row['problem'],
                     'answer': row['answer'],
                     'n_answer_tokens': len(row['answer'].split()),
@@ -239,12 +248,27 @@ def load_questions(name:str, num_samples: int = None):
                 continue
             questions.append({
                 'dataset_name': 'algebra',
-                'topic': 'algebra',
-                'questionID': i,
+                'subject': 'algebra',
+                'org_questionID': i,
                 'question': data[i]['problem'],
                 'answer': data[i]['solution'],
                 'n_answer_tokens': len(data[i]['solution'].split()),
                 'n_question_tokens': len(data[i]['problem'].split())
+            })
+
+    elif name == 'chinese':
+        data = pd.read_csv('data/final/pre_final_benchmark/sampled_chinese_data.csv')
+        questions = []
+        for i, row in data.iterrows():
+            
+            questions.append({
+                'dataset_name': row['dataset_name'],
+                'subject': 'chinese',
+                'org_questionID': row['questionID'],
+                'question': row['question'],
+                'answer': row['ground_truth'],
+                'n_answer_tokens': len(row['answer'].split()),
+                'n_question_tokens': len(row['question'].split())
             })
 
     else:
@@ -265,11 +289,12 @@ def load_history_questions(num_samples: int = None):
     data_ = pd.read_csv("data/simpleqa/simpleqa_verified.csv")
     data3 = []
     for i, row in data_.iterrows():
-        if row['topic'] in ['History']:
+        if row['subject'] in ['History']:
             data3.append({
                 'dataset_name': 'simpleqa',
-                'topic': 'history',
-                'questionID': row['original_index'],
+                'subject': 'history',
+                'org_questionID': row['original_index'],
+                # 'org_questionID': curr_index + i,
                 'question': row['problem'],
                 'answer': row['answer'],
                 'n_answer_tokens': len(row['answer'].split()),
@@ -295,8 +320,8 @@ def load_history_questions(num_samples: int = None):
             question = data['question'][i] + "\nChoose from list below: \n\t" + "\n\t".join(choices)
             data4.append({
                 'dataset_name': 'mmlu',
-                'topic': 'history',
-                'questionID': i,
+                'subject': 'history',
+                'org_questionID': i,
                 'question': question,
                 'answer': answer_text,
                 'n_answer_tokens': len(answer_text.split()),
@@ -315,11 +340,11 @@ def load_geography_questions(num_samples: int = None):
     data_ = pd.read_csv("data/simpleqa/simpleqa_verified.csv")
     data1 = []
     for i, row in data_.iterrows():
-        if row['topic'] in ['Geography']:
+        if row['subject'] in ['Geography']:
             data1.append({
                 'dataset_name': 'simpleqa',
-                'topic': 'geography',
-                'questionID': row['original_index'],
+                'subject': 'geography',
+                'org_questionID': row['original_index'],
                 'question': row['problem'],
                 'answer': row['answer'],
                 'n_answer_tokens': len(row['answer'].split()),
@@ -345,8 +370,8 @@ def load_geography_questions(num_samples: int = None):
             question = data_dict['question'][i] + "\nChoose from list below: \n\t" + "\n\t".join(choices)
             data2.append({
                 'dataset_name': 'mmlu',
-                'topic': 'geography',
-                'questionID': i,
+                'subject': 'geography',
+                'org_questionID': i,
                 'question': question,
                 'answer': answer_text,
                 'n_answer_tokens': len(answer_text.split()),
@@ -384,8 +409,8 @@ def load_math_questions(num_samples):
             question = data['question'][i] + "\nChoose from list below: \n\t" + "\n\t".join(choices)
             questions.append({
                 'dataset_name': 'mmlu',
-                'topic': 'algebra',
-                'questionID': i,
+                'subject': 'algebra',
+                'org_questionID': i,
                 'question': question,
                 'answer': answer_text,
                 'n_answer_tokens': len(answer_text.split()),
@@ -403,12 +428,12 @@ def load_science_questions(num_samples: int = None):
     data_ = pd.read_csv("data/simpleqa/simpleqa_verified.csv")
     data2 = []
     for i, row in data_.iterrows():
-        if row['topic'] in ['Science and technology']:
-            topic = 'science'
+        if row['subject'] in ['Science and technology']:
+            subject = 'science'
             data2.append({
                 'dataset_name': 'simpleqa',
-                'topic': topic,
-                'questionID': row['original_index'],
+                'subject': subject,
+                'org_questionID': row['original_index'],
                 'question': row['problem'],
                 'answer': row['answer'],
                 'n_answer_tokens': len(row['answer'].split()),
@@ -422,20 +447,29 @@ def load_science_questions(num_samples: int = None):
 
     return data
 
+def load_chinese_questions(num_samples: int = None):
+    data = load_questions('chinese')
+
+    return data
+
+
 
 def load_benchmark_questions(version: str = '0311', **kwargs):
     df = pd.read_csv(f'data/final/questions_{version}.csv')
     questions = df.to_dict(orient='records')
     return questions
+
+# def load_random_questions(version: str = None, num_samples: int = None):
+
     
 
 def load_latency_benchmark_questions(version: str = '0511', num_samples: int = 32):
 
     questions = [
-        {'questionID': 1, 'question': 'Explain the theory of relativity in simple terms.'},
-        {'questionID': 2, 'question': 'What are the main differences between Python and Java?'},
-        {'questionID': 3, 'question': 'How does photosynthesis work in plants?'},
-        {'questionID': 4, 'question': 'What is the significance of the Mona Lisa painting?'},
+        {'org_questionID': 1, 'question': 'Explain the theory of relativity in simple terms.'},
+        {'org_questionID': 2, 'question': 'What are the main differences between Python and Java?'},
+        {'org_questionID': 3, 'question': 'How does photosynthesis work in plants?'},
+        {'org_questionID': 4, 'question': 'What is the significance of the Mona Lisa painting?'},
     ]
     questions *= 8  # Duplicate to increase number of samples
     
@@ -446,7 +480,23 @@ def load_latency_benchmark_questions(version: str = '0511', num_samples: int = 3
     # questions = df.to_dict(orient='records')
     return questions
 
+def save_list_to_csv(input_list: list, filename: str):
+
+    headers = input_list[0].keys()
+
+    with open(filename, 'w', newline='') as output_file:
+        dict_writer = csv.DictWriter(output_file, headers)
+        dict_writer.writeheader()
+        dict_writer.writerows(input_list)
+
 if __name__ == "__main__":
 
-    questions = load_questions('all')
-    print(questions)
+    # questions = load_questions('all')
+    # # Add new ID to make sure there're no duplicated IDs
+    
+    # for i in range(len(questions)):
+    #     questions[i]['questionID'] = i + 1
+    # save_list_to_csv(questions, 'data/all_questions.csv')
+
+    chinese_questions = load_chinese_questions()
+    # print(questions)
