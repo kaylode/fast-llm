@@ -61,6 +61,15 @@ def classify_question_topic(questions: list[dict], config: ExperimentConfig):
         final_results.append(r)
     return final_results
 
+def classify_question_topic_new(questions: list[dict], config: ExperimentConfig):
+    """Classify the topic of each question in parallel using multiple workers"""
+    for i, p in enumerate(tqdm(questions, desc="Classifying topics")):
+        if 'topic' in p:
+            continue
+        
+        p['topic'] = p['subject']
+    return questions
+
 
 def _classify_question_topic(system_prompt, classification_prompt, prompt: dict, idx: int, config: ExperimentConfig):
     """Enhanced version that classifies topic and routes to appropriate prompt"""
@@ -133,7 +142,11 @@ def test_classify_question_topic(config: ExperimentConfig):
         {"questionID": 5, "question": "Name the longest river in the world."},
         {"questionID": 6, "question": "When did World War II end?"},
         {"questionID": 7, "question": "Calculate the derivative of sin(x)."},
-        {"questionID": 8, "question": "Which country has the largest population?"}
+        {"questionID": 8, "question": "Which country has the largest population?"},
+        {"questionID": 9, "question": "这是一个中文问题吗？"},
+        {"questionID": 10, "question": "请解释一下量子力学的基本原理。"},
+        {"questionID": 11, "question": "how do you say hi in Chinese?"},
+        {"questionID": 12, "question": "中国的首都是哪里?"}
     ]
 
     for i, q in enumerate(test_questions):

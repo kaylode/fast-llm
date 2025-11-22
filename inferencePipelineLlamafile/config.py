@@ -15,7 +15,8 @@ class ExperimentConfig:
     # Benchmark Configuration
     # Available datasets:
     datasets = [
-        "/app/src/data/final/questions_1611.csv"
+        "/app/src/data/final/questions_1611.csv",
+        # "/app/src/data/final/pre_final_benchmark/sampled_chinese_data.csv"
         # "/app/src/data/final/pre_final_benchmark/sampled_math_data.csv",
         # "/app/src/data/final/pre_final_benchmark/sampled_hist_data.csv", 
         # "/app/src/data/final/pre_final_benchmark/sampled_geo_data.csv"
@@ -43,7 +44,7 @@ class ExperimentConfig:
     MODEL_LIST = [
         {
             "MODEL_NAME": "google/gemma-3-4b-it",
-            "LLAMAFILE_FLAGS": "--server --nobrowser --parallel 16 --threads-batch 16 --threads 16 --host localhost --temp 1.0 -to 1800 -cb -c 8096 -b 2048 --verbose --flash-attn --mlock --no-mmap", # -ngl 9999 --gpu auto
+            "LLAMAFILE_FLAGS": "--server --nobrowser --parallel 16 --threads-batch 16 --threads 16 --host localhost --temp 1.0 -to 1800 -cb -c 8096 -b 2048 --verbose --flash-attn --mlock --no-mmap -ngl 50 --gpu auto", # -ngl 9999 --gpu auto
             "PORTS": [1234],
             "GGUF_FILE": '0', #"/app/src/inferencePipeline/gemma-3-270m-it.F16.gguf",
             "GGUF_Q": 'Q8_0' #'Q4_K_M',
@@ -98,7 +99,7 @@ class ExperimentConfig:
 
         class Chinese:
             # Chinese configuration placeholder
-            SYSTEM_PROMPT = "You are ChatGPT, an AI assistant. Answer as concisely as possible."
+            SYSTEM_PROMPT = "你是一个中文的 ChatGPT，是一名中文 AI 助手。请使用简体中文尽可能简洁地回答。",
             PROMPT = "{question}"
             DEFAULT_ANSWER = ""  
             MAX_NEW_TOKENS = 50

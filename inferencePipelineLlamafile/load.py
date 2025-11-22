@@ -8,7 +8,7 @@ os.environ['TRANSFORMERS_OFFLINE'] = '1'
 ## Adjust these when submitting to leaderboard
 ## During local testing, these can be overriden by setting in the .env file
 from .llamafile_setup import llamafile_setup, llamafile_call
-from .routing import classify_question_topic, test_classify_question_topic
+from .routing import classify_question_topic, test_classify_question_topic, classify_question_topic_new
 from .coding import test_code_execution
 
 from .config import loadConfig
@@ -45,7 +45,7 @@ class MyModel:
 		if CONFIG.TOPIC_ROUTING:
 			# classify topics first, then call llamafile_call with topic-specific prompts
 			print("Using topic routing for inference.")
-			all_questions = classify_question_topic(all_questions, config=CONFIG)
+			all_questions = classify_question_topic_new(all_questions, config=CONFIG)
 
 		results = llamafile_call(
 			questions=all_questions,
