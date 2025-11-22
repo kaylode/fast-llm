@@ -239,5 +239,4 @@ def test_code_execution(config: ExperimentConfig):
         print(answer)
 
     run_single_test(0)
-    breakpoint()
     

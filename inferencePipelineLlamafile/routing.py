@@ -67,7 +67,8 @@ def classify_question_topic_new(questions: list[dict], config: ExperimentConfig)
         if 'topic' in p:
             continue
         
-        p['topic'] = p['subject']
+        p['topic'] = p['subject'].lower()
+        assert p['topic'] in ['math', 'algebra', 'geography', 'history', 'chinese', 'general'], f"Unknown topic: {p['topic']}"
     return questions
 
 
@@ -80,7 +81,7 @@ def _classify_question_topic(system_prompt, classification_prompt, prompt: dict,
 
         grammar = r'''
 root ::= answer
-answer ::= ("math" | "geography" | "history" | "chinese" | "other")
+answer ::= ("math" | "algebra" | "geography" | "history" | "chinese" | "other")
 '''
         try:
             port = random.choice(config.Routers.TopicRouting.PORTS) #TODO: use dedicated port for topic routing
@@ -115,7 +116,7 @@ answer ::= ("math" | "geography" | "history" | "chinese" | "other")
             topic = topic.replace('<think>', '').replace('</think>', '').strip().lower()
 
             # Validate the response
-            if topic in ['math', 'geography', 'history', 'chinese']:
+            if topic in ['math', 'algebra', 'geography', 'history', 'chinese']:
                 return topic
             else:
                 return 'general'

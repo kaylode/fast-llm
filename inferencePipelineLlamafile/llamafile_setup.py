@@ -177,7 +177,7 @@ def run_prompt(
 
         terminate_early = False
         # If math, try code execution first
-        if topic == 'math' and use_python_code:
+        if topic in ['math', 'algebra'] and use_python_code:
             math_answer, code_exec_error, python_code = solve_math_question_using_code(
                 router_config.PYTHON_SYSTEM_PROMPT, 
                 router_config.PYTHON_PROMPT, 
