@@ -13,11 +13,7 @@ import requests
 logging.getLogger("openai").setLevel(logging.ERROR)
 logging.getLogger("httpx").setLevel(logging.ERROR)
 from typing import *
-
-
-SYSTEM_PROMPT = "You are a helpful math assistant. Please provide the python code to solve the math problem by printing or returning the final answer."
-USER_PREFIX = "You excel at coding. You must provide the python code, avoid redundant analysis. There is only one answer for each question. Import necessary libraries (especially math, numpy and sympy)."
-USER_PROMPT = "Sovle this question using Python code: {question}"
+from .config import ExperimentConfig
 
 class AnswerExtractor:
     @staticmethod
@@ -120,41 +116,40 @@ class PythonREPL:
 
 def _try_parse_code_answer(answer_extractor, python_executor, text, previous_code=None) -> Tuple[int, str, str]:
     answer, code_exec_error, python_code = None, None, None
-    # try:
+    try:
         # extract python code
-    python_codes = answer_extractor.extract_python_code(text)
-    if python_codes:
-        python_code = answer_extractor.process_python_code(python_codes[-1])
-        if previous_code is not None:
-            if previous_code == python_code:
-                # same code as before, avoid infinite loop
-                return answer, "Repeated code execution failure.", python_code
-            
-        exec_success, exec_output = python_executor(python_code)
-        if exec_success:
-            answer = exec_output
-            code_exec_error = None
-        else:
-            answer = None
-            code_exec_error = exec_output
-    # except Exception as e:
-    #     print(f"Error parsing code answer: {e}")
-    #     code_exec_error = str(e)
-    #     answer = -1
+        python_codes = answer_extractor.extract_python_code(text)
+        if python_codes:
+            python_code = answer_extractor.process_python_code(python_codes[-1])
+            if previous_code is not None:
+                if previous_code == python_code:
+                    # same code as before, avoid infinite loop
+                    return answer, "Repeated code execution failure.", python_code
+                
+            exec_success, exec_output = python_executor(python_code)
+            if exec_success:
+                answer = exec_output
+                code_exec_error = None
+            else:
+                answer = None
+                code_exec_error = exec_output
+    except Exception as e:
+        print(f"Error parsing code answer: {e}")
+        code_exec_error = str(e)
+        answer = -1
     return answer, code_exec_error, python_code
 
 
-def solve_math_question_using_code(question: str, previous_code=None, error=None) -> Tuple[int, str, str]:
+def _solve_math_question_using_code(system_prompt:str, user_prompt:str, question: str, port:int, max_new_tokens:int=128, max_completion_timeout:int=60, model_name:str='', previous_code=None, error=None) :
     
-    if os.getenv('MODEL_NAME').startswith('Qwen'):
+    if model_name.startswith('Qwen'):
         # disable thinking
-        prompt_text = '/no_think ' + USER_PREFIX +'.\n'+USER_PROMPT.format(question=question)
+        prompt_text = '/no_think ' + user_prompt.format(question=question)
     else:
-        prompt_text = USER_PREFIX +'.\n'+USER_PROMPT.format(question=question)
+        prompt_text = user_prompt.format(question=question)
     
-
     messages=[
-        {"role": "system", "content": SYSTEM_PROMPT},
+        {"role": "system", "content": system_prompt},
         {"role": "user", "content": prompt_text}
     ]
 
@@ -167,27 +162,46 @@ def solve_math_question_using_code(question: str, previous_code=None, error=None
         'messages':messages,
         "model": "LLaMA_CPP",
         "stream": False,
-        "n_predict": 128,
-        'max_tokens': 128,
-        'max_completion_tokens': 128,
-        "cache_prompt": os.environ.get('USE_KV_CACHE', '0') == '1',
+        "n_predict": max_new_tokens,
+        'max_tokens': max_new_tokens,
+        'max_completion_tokens': max_new_tokens,
+        "cache_prompt": True,
         'temperature': 0.0,
         'top_k': 1,
         'min_p': 0.1,
     }
     completion = requests.post(
-        url=f"http://{os.environ['LLAMA_HOST']}:{os.environ['LLAMA_PORT']}/v1/chat/completions",
+        url=f"http://localhost:{port}/v1/chat/completions",
         headers={"Content-Type": "application/json"},
         json=data_json,
-        timeout=int(os.environ.get('COMPLETION_REQUEST_TIMEOUT', 60))
+        timeout=int(max_completion_timeout)
     )
     output_text = completion.json()['choices'][0]['message']['content'].strip()
     output_text = output_text.replace('<end_of_turn>', '').strip()
     output_text = output_text.replace('<think>', '').replace('</think>', '').strip()
-        
+
     return output_text
 
-def test_code_execution():
+def solve_math_question_using_code(
+        system_prompt:str, user_prompt:str, 
+        question: str, port:int, model_name:str,
+        max_new_tokens:int=128, 
+        max_completion_timeout:int=60, 
+    ):
+    """Main function to solve math question using code execution."""
+    response_text = _solve_math_question_using_code(
+        system_prompt, user_prompt, 
+        question, port, max_new_tokens, 
+        max_completion_timeout, model_name
+    )
+    python_executor = PythonREPL()
+    answer_extractor = AnswerExtractor()
+    answer, code_exec_error, python_code = _try_parse_code_answer(
+        answer_extractor, python_executor, response_text, previous_code=None)
+    return answer, code_exec_error, python_code
+
+
+def test_code_execution(config: ExperimentConfig):
     questions = [
         "Could you explain why matrices help solve { x + y = 5 ; x - y = 1 }?",
         "What kind of function has a graph that is a straight line?",
@@ -206,21 +220,17 @@ def test_code_execution():
 
         "In the polynomial $(ax^6+bx^8+cx^3+d)(x^5+ex^4+f)(x^2+gx+h)$, letters $a$ through $h$ are all nonzero constants. What is the degree of the polynomial?"
     ]
-    
-
-    python_executor = PythonREPL()
-    answer_extractor = AnswerExtractor()
-
 
     def run_single_test(i):
-        response_text = solve_math_question_using_code(questions[i])
-        print("LLM Response:")
-        print(response_text)
-
-        answer, code_exec_error, python_code = _try_parse_code_answer(
-            answer_extractor, python_executor, response_text
-        , previous_code=None)
-
+        answer, code_exec_error, python_code = solve_math_question_using_code(
+            system_prompt = config.Routers.Math.PYTHON_SYSTEM_PROMPT,
+            user_prompt = config.Routers.Math.PYTHON_PROMPT,
+            question = questions[i],
+            port = config.Routers.Math.PORTS[0],
+            model_name = config.PORT_TO_MODEL[config.Routers.Math.PORTS[0]],
+            max_new_tokens = config.Routers.Math.MAX_NEW_TOKENS,
+            max_completion_timeout = config.COMPLETION_REQUEST_TIMEOUT
+        )
         print("\nExtracted Python Code:")
         print(python_code)
         print("\nExecution Error (if any):")
@@ -231,12 +241,3 @@ def test_code_execution():
     run_single_test(0)
     breakpoint()
     
-
-def solve_math(question):
-    response_text = solve_math_question_using_code(question)
-    python_executor = PythonREPL()
-    answer_extractor = AnswerExtractor()
-    answer, code_exec_error, python_code = _try_parse_code_answer(
-        answer_extractor, python_executor, response_text
-    , previous_code=None)
-    return answer, code_exec_error, python_code

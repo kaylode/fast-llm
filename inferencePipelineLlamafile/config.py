@@ -1,6 +1,8 @@
+import json
+import inspect
+
 class ExperimentConfig:
     """Experiment Configuration"""
-    USE_GPU = True
     
     # Directory Configuration
     MODEL_CACHE_DIR = "/app/models/"
@@ -36,7 +38,6 @@ class ExperimentConfig:
     # NUM_SLOT_PER_INSTANCE = min(N_PROCESS // NUM_INSTANCES, 4)
     # --parallel {NUM_SLOT_PER_INSTANCE} --threads-batch {N_PROCESS // NUM_INSTANCES} --threads {N_PROCESS // NUM_INSTANCES}
 
-    # NUM_SLOT_PER_INSTANCE = 4
     MAX_QUESTION_TOKENS = 406  # (ctx_size // n_process) - max_new_tokens = 8096 // 16 - 100
 
     MODEL_LIST = [
@@ -64,14 +65,22 @@ class ExperimentConfig:
             DEFAULT_ANSWER = ""  
             MAX_NEW_TOKENS = 50
             PORTS = [1234]
+        
+        class TopicRouting(Default):
+            SYSTEM_PROMPT = "You are a helpful assistant that classifies questions into topics: math, geography, history, chinese, or other."
+            PROMPT = "Is this question related to math, geography, history, chinese or else? Answer with one word. Question: {question}"
+            PORTS = [1234]
 
         class Math:
-            SYSTEM_PROMPT = "You're good at solving math. Solve the problem step-by-step and provide the final answer."
-            PROMPT = "{question}"
+            SYSTEM_PROMPT = "Solve the following math problem step by step. Make sure to put the answer (and only answer) inside \\boxed{}.\n"
+            PROMPT = "\n{question}"
             DEFAULT_ANSWER = ""
-            MAX_NEW_TOKENS = 512
+            MAX_NEW_TOKENS = 300
             PORTS = [1234]
-            USE_PYTHON_CODE = False
+
+            USE_PYTHON_CODE = True
+            PYTHON_SYSTEM_PROMPT = "You are a helpful math assistant. Please provide the python code to solve the math problem by solving it step by step and returning the final answer."
+            PYTHON_PROMPT = "You excel at math and coding. You must provide the python code, avoid redundant analysis. There is only one answer for each question. Import necessary libraries (especially math, numpy and sympy). Solve this math question using Python code: {question}"
 
         class Geography:
             SYSTEM_PROMPT = "You are ChatGPT, an AI assistant. Answer as concisely as possible."
@@ -98,11 +107,45 @@ class ExperimentConfig:
 def loadConfig():
     return ExperimentConfig()
 
-def saveConfig(config, filepath):
-    import json
-    with open(filepath, 'w') as f:
-        json.dump(config.__dict__, f, indent=4)
+def dump_config_instance(obj):
+    """Dump an instance of ExperimentConfig into JSON-serializable dict."""
+    cls = obj.__class__
+    return class_to_dict(cls)
 
+def class_to_dict(cls):
+    """Convert class namespace (including nested classes) to a dict."""
+    result = {}
+    
+    for name, value in vars(cls).items():
+        if name.startswith("_"):
+            continue
+        if inspect.isroutine(value):
+            continue
+
+        # Nested class
+        if inspect.isclass(value):
+            result[name] = class_to_dict(value)
+        else:
+            result[name] = convert_value(value)
+
+    return result
+
+def convert_value(v):
+    """Convert a single value into JSON-friendly types."""
+    if isinstance(v, (str, int, float, bool)) or v is None:
+        return v
+    if isinstance(v, dict):
+        return {k: convert_value(vv) for k, vv in v.items()}
+    if isinstance(v, (list, tuple, set)):
+        return [convert_value(x) for x in v]
+    # fallback — stringify unsupported objects
+    return str(v)
+
+def save_config_to_file(config, filename):
+    """Save the configuration to a JSON file."""
+    config_dict = dump_config_instance(config)
+    with open(filename, 'w') as f:
+        json.dump(config_dict, f, indent=4)
 
 if __name__ == "__main__":
 
@@ -110,4 +153,4 @@ if __name__ == "__main__":
     print("Model Cache Directory:", config.MODEL_CACHE_DIR)
     print("Using KV Cache:", config.USE_KV_CACHE)
     print("Math System Prompt:", config.Routers.Math.SYSTEM_PROMPT)
-    saveConfig(config, 'experiment_config.json')
+    save_config_to_file(config, "experiment_config.json")
