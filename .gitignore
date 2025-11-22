@@ -70,6 +70,7 @@ node_modules/
 models/
 checkpoints/
 results/
+**/analysis/
 
 # Jupyter
 .ipynb_checkpoints/
