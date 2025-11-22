@@ -28,6 +28,15 @@ class MetricEvaluation:
         questions_answers_pairs = []
         topic_scores = []
 
+        question_ids = [q['questionID'] for q in questions]
+        answer_ids = [a['questionID'] for a in answers]
+        if question_ids != answer_ids:
+            mismatched_flag = True
+            print("Warning: Mismatched question IDs between questions and answers!")
+            answers = sorted(answers, key=lambda x: question_ids.index(x['questionID']))
+        else:
+            mismatched_flag = False
+
         for q, a in zip(questions, answers):
             qa_dict = {
                 'topic': q.get('topic', 'unknown'),
@@ -87,6 +96,9 @@ class MetricEvaluation:
         for name, metric in self.metrics.items():
             results.update(metric(predictions, targets, ids=ids, inputs=inputs, topics=topics))
 
+        if mismatched_flag:
+            results['warning'] = "Mismatched question IDs between questions and answers!"
+            
         total_output_tokens = calculate_total_output_tokens(answers)
 
         # Log the metrics to wandb
