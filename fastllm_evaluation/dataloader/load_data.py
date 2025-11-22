@@ -6,6 +6,8 @@ import numpy as np
 import csv
 from tqdm import tqdm
 
+subjects_list = ['algebra', 'history', 'geography', 'chinese']
+
 def load_questions(name:str, num_samples: int = None):
     # Dummy implementation for loading questions
     # Current index to make sure the question IDs are unique when loading all questions
@@ -267,7 +269,7 @@ def load_questions(name:str, num_samples: int = None):
                 'org_questionID': row['questionID'],
                 'question': row['question'],
                 'answer': row['ground_truth'],
-                'n_answer_tokens': len(row['answer'].split()),
+                'n_answer_tokens': len(row['ground_truth'].split()),
                 'n_question_tokens': len(row['question'].split())
             })
 
@@ -453,15 +455,30 @@ def load_chinese_questions(num_samples: int = None):
     return data
 
 
-
 def load_benchmark_questions(version: str = '0311', **kwargs):
     df = pd.read_csv(f'data/final/questions_{version}.csv')
     questions = df.to_dict(orient='records')
     return questions
 
-# def load_random_questions(version: str = None, num_samples: int = None):
+def load_random_questions(version: str = None, num_samples: int = None, random_state: int=42):
+    all_questions = pd.read_csv('data/all_questions.csv')
+    selected_questions_df = pd.DataFrame()
 
+    for subject in subjects_list:
+        subject_df = all_questions[all_questions['subject']==subject]
+        subject_selected_df = subject_df.sample(n=int(num_samples/len(subjects_list)), random_state=random_state)
+        selected_questions_df = pd.concat([selected_questions_df, subject_selected_df])
+
+    # Add noise samples from science subject
+    subject_df = all_questions[all_questions['subject']=='science']
+    subject_selected_df = subject_df.sample(n=10, random_state=random_state)
+    selected_questions_df = pd.concat([selected_questions_df, subject_selected_df]) 
+
+    selected_questions_df = selected_questions_df.reset_index(drop=True)
+    selected_questions_df.to_csv(f'data/final/samples/questions_{version}_{random_state}.csv')
     
+    questions = selected_questions_df.to_dict(orient='records')
+    return questions
 
 def load_latency_benchmark_questions(version: str = '0511', num_samples: int = 32):
 
@@ -498,5 +515,7 @@ if __name__ == "__main__":
     #     questions[i]['questionID'] = i + 1
     # save_list_to_csv(questions, 'data/all_questions.csv')
 
-    chinese_questions = load_chinese_questions()
+
+    # Load random samples to test
+    questions = load_random_questions(num_samples=100, version=2211)
     # print(questions)
