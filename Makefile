@@ -7,7 +7,8 @@
 ENGINE ?= docker
 UDOCKER ?= udocker
 
-IMAGE ?= $(DOCKERHUB_USERNAME)/fast-llm:latest
+#IMAGE ?= $(DOCKERHUB_USERNAME)/fast-llm:latest
+IMAGE ?= nhtlongcs/fast-llm:latest
 
 
 help:
@@ -41,8 +42,8 @@ endif
 run:
 ifeq ($(ENGINE),docker)
 	docker run --rm \
-		--cpuset-cpus="0-15" \
-		--memory="128g" \
+		--cpuset-cpus="0-4" \
+		--memory="8g" \
 		-v $$(pwd)/cache-hf:/app/models:ro \
 		-v $$(pwd)/run.py:/app/src/run.py:ro \
 		-v $$(pwd)/submissions/submission1109:/app/src/inferencePipeline:rw \
