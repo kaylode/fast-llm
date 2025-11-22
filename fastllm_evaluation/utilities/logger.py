@@ -2,6 +2,7 @@ import wandb
 import os
 import os.path as osp
 import json
+from inferencePipeline.config import dump_config_instance
 
 def get_env_var(key, default=None, cast_type=None):
     """Get environment variable with optional type casting"""
@@ -42,12 +43,6 @@ def init_wandb(config):
     ]
 
     # Model configuration from environment variables
-    if config.USE_GPU:
-        tags.append(f"GPU")
-        exp_name += f"-GPU"
-    else:
-        tags.append(f"CPU")
-        exp_name += f"-CPU"
     
     if config.USE_KV_CACHE:
         tags.append(f"KV_CACHE")
@@ -85,7 +80,7 @@ def init_wandb(config):
         tags.append(f"SORT_QUESTIONS:{config.SORT_QUESTIONS}")
 
     ## Get result folder to save evaluation resutls
-    result_folder_base = get_env_var('RESULT_FOLDER', 'pre-finale', 'results')
+    result_folder_base = get_env_var('RESULT_FOLDER', 'results', str)
     result_folder = os.path.join(result_folder_base, exp_name)
     i = 1
     while os.path.exists(result_folder):
@@ -120,6 +115,8 @@ def init_wandb(config):
     config_to_save = {}
     for key, value in os.environ.items():
         config_to_save[key] = value
+
+    config_to_save.update(dump_config_instance(config))
 
     if do_log_wandb:
         wandb.run.config.update(config_to_save)

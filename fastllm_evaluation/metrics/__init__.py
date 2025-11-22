@@ -48,7 +48,10 @@ class MetricEvaluation:
             a_topic = a.get('topic', None)
 
             if self.topic_classification:
-                if q_topic == a_topic or (q_topic not in ['history', 'geography', 'algebra']) or (q_topic == 'algebra' and a_topic == 'math'):
+                if (
+                    (q_topic in ['math', 'algebra'] and a_topic in ['math', 'algebra']) 
+                    or (q_topic in ['history', 'geography', 'chinese']) 
+                ):
                     topic_scores.append(1)
                 else:
                     topic_scores.append(0)

@@ -167,7 +167,7 @@ def extract_answer(
         result = _clean_latex_formatting(result)
         result = search_multiple_regex(result)
 
-    return result
+    return result if result is not None else string
 
 
 def search_regex(string: str, regex: str):
@@ -198,6 +198,7 @@ def search_multiple_regex(string: str):
             answer = answer.strip()
             if answer:
                 return answer
+    return string
 
 def search_boxed(string: str):
     if "\\boxed" not in string:
