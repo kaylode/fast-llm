@@ -1,4 +1,4 @@
-from typing import List
+import re
 import pandas as pd
 import json
 import random
@@ -6,6 +6,7 @@ import datasets
 import numpy as np
 import csv
 from tqdm import tqdm
+from typing import List
 
 subjects_list = ['algebra', 'history', 'geography', 'chinese']
 
@@ -45,7 +46,7 @@ def load_questions(name:str, num_samples: int = None):
         for item in questions:
             item['n_answer_tokens'] = len(item['answer'].split())
             item['n_question_tokens'] = len(item['question'].split())
-            item['topic'] = 'science'
+            item['subject'] = 'science'
             item['question_type'] = 'multiple-choice'
     
     elif name == 'tiny_qa_benchmark':
@@ -133,7 +134,9 @@ def load_questions(name:str, num_samples: int = None):
     elif name == 'all':
         questions = []
         for subset in tqdm(['simpleqa', 'sample', 'squad', 'llm-science', 'georag_qa', 'pop-qa', 'general-knowledge','tiny_qa_benchmark',
-                            'sat_history', 'mmlu', 'world_history_1500', 'geography100000', 'chinese']):
+                            'sat_history', 'mmlu', 'world_history_1500', 'geography100000',
+                            # 'chinese_sample', 
+                            'chinese_CMRC']):
             questions.extend(load_questions(subset,
                                             num_samples=num_samples))
     
@@ -275,7 +278,7 @@ def load_questions(name:str, num_samples: int = None):
                 'question_type': 'reasoning'
             })
 
-    elif name == 'chinese':
+    elif name == 'chinese_sample':
         data = pd.read_csv('data/final/pre_final_benchmark/sampled_chinese_data.csv')
         questions = []
         for i, row in data.iterrows():
@@ -289,6 +292,28 @@ def load_questions(name:str, num_samples: int = None):
                 'n_answer_tokens': row['n_answer_tokens'],
                 'n_question_tokens': row['n_question_tokens']
             })
+    elif name == 'chinese_CMRC':
+        data = datasets.load_dataset("cmrc2018")
+        questions = []
+
+        for subset in ['train', 'test', 'validation']:
+            subset_data = data[subset].to_dict()
+            subset_df = pd.DataFrame.from_dict(subset_data)
+            culture_subset_df = subset_df[subset_df['context'].str.contains('文化')]
+            
+            for i, row in culture_subset_df.iterrows():
+                questions.append({
+                    'dataset_name': 'chinese_CMRC',
+                    'subject': 'chinese',
+                    'org_questionID': row['id'],
+                    'question': row['question'],
+                    'answer': row['answers']['text'][0],
+                    # 'n_answer_tokens': None,
+                    # 'n_question_tokens': None,
+                    'n_answer_tokens': count_tokens_chinese(row['answers']['text'][0]),
+                    'n_question_tokens': count_tokens_chinese(row['question'])
+                })
+
 
     else:
         raise ValueError(f"Unknown question set name: {name}")
@@ -485,7 +510,7 @@ def load_science_questions(num_samples: int = None):
             topic = 'science'
             data2.append({
                 'dataset_name': 'simpleqa',
-                'topic': topic,
+                'subject': topic,
                 'questionID': row['original_index'],
                 'question': row['problem'],
                 'answer': row['answer'],
@@ -505,11 +530,12 @@ def load_science_questions(num_samples: int = None):
 def load_chinese_questions(num_samples: int = None):
     ds1 = datasets.load_dataset("YeungNLP/firefly-train-1.1M")
     ds2 = datasets.load_dataset("OpenStellarTeam/Chinese-SimpleQA")
+    
     questions = []
     for item in ds1['train']:
         questions.append({
             'dataset_name': 'firefly-train-1.1M',
-            'topic': 'chinese',
+            'subject': 'chinese',
             'questionID': item['id'],
             'question': item['question'],
             'answer': item['answer'],
@@ -520,7 +546,7 @@ def load_chinese_questions(num_samples: int = None):
     for item in ds2['train']:
         questions.append({
             'dataset_name': 'Chinese-SimpleQA',
-            'topic': 'chinese',
+            'subject': 'chinese',
             'questionID': item['id'],
             'question': item['question'],
             'answer': item['answer'],
@@ -528,7 +554,7 @@ def load_chinese_questions(num_samples: int = None):
             'n_question_tokens': len(item['question'].split()),
             'question_type': 'factual'
         })
-
+    
     return questions
 
 def load_questions_from_file(file_paths: List[str]):
@@ -582,6 +608,18 @@ def load_latency_benchmark_questions(*args, **kwargs):
     questions = questions.to_dict(orient='records')
     return questions
 
+def count_tokens_chinese(input_text):
+    """Estimate tokens for Chinese text (GPT-style)"""
+    if not input_text or pd.isna(input_text):
+        return 0
+    text = str(input_text)
+    chinese_chars = len(re.findall(r'[\u4e00-\u9fff]', input_text))
+    english_words = len(re.findall(r'[a-zA-Z]+', input_text))
+    numbers = len(re.findall(r'\d+', input_text))
+    # punctuation = len(re.findall(r'[^\w\s\u4e00-\u9fff]', text))
+    tokens = int(chinese_chars + english_words + numbers)
+    return tokens
+
 def save_list_to_csv(input_list: list, filename: str):
 
     headers = input_list[0].keys()
@@ -604,5 +642,10 @@ if __name__ == "__main__":
     # Load random samples to test
     random_state_list = [42, 123, 456, 789, 101, 202, 303, 404, 505, 606]
     for random_state in random_state_list:
-        questions = load_random_questions(num_samples=500, version=2211, random_state=random_state)
+        questions = load_random_questions(num_samples=100, version=2211, random_state=random_state)
     # print(questions)
+
+
+    # # Load Chinese dataset
+    # questions = load_questions('chinese_CMRC')
+    # print(questions[0])
