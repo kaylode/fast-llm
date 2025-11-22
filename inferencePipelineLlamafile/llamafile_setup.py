@@ -153,7 +153,7 @@ def llamafile_setup(config: ExperimentConfig):
             )
             processes.append(process)
             i+=1
-        time.sleep(5)  # wait a bit before starting next model
+            time.sleep(5)  # wait a bit before starting next model
 
     print("--- LlamaFile server process started, waiting for it to be ready... ---")
     # threading.Thread(target=start_server, daemon=True).start()
@@ -369,6 +369,53 @@ def test_llamacall_chinese(config):
         headers={"Content-Type": "application/json"},
         json=data_json,
         timeout=completion_request_timeout
+    )
+    output_text = completion.json()['choices'][0]['message']['content'].strip()
+    output_text = output_text.replace('<end_of_turn>', '').strip()
+    output_text = output_text.replace('<think>', '').replace('</think>', '').strip()
+
+
+
+def test_llamacall(config):
+
+    system_prompt = config.Routers.History.SYSTEM_PROMPT
+    prompt_text = """Which of the following is archaeologica
+l evidence of social stratification and inequality?\nChoose from
+ list below: \n\tA. Burials without exotic grave goods also cont
+ain bones indicating that they engaged in less strenuous labor.\
+n\tB. Burials with exotic grave goods also contain bones indicat
+ing that they engaged in less strenuous labor.\n\tC. Burials all
+ contain equal amounts of exotic grave goods, but some are more 
+impressive than others.\n\tD. Burials contain bones indicating t
+hat people were segregated based on gender, stature, and persona
+l capabilities, including artistic abilities."""
+    port = config.Routers.History.PORTS[0]
+    max_new_tokens = config.Routers.History.MAX_NEW_TOKENS
+    completion_request_timeout = config.COMPLETION_REQUEST_TIMEOUT
+
+     # disable thinking
+    data_json = {
+        'messages':[
+            {"role": "system", "content": system_prompt},
+            {"role": "user", "content": prompt_text}
+        ],
+        "model": "LLaMA_CPP",
+        "stream": False,
+        "n_predict": max_new_tokens,
+        'max_tokens': max_new_tokens,
+        'max_completion_tokens': max_new_tokens,
+        "cache_prompt": True,
+        'temperature': 0.0,
+        'top_k': 1,
+        'min_p': 0.1,
+    }
+    print(port)
+    print(data_json)
+    completion = requests.post(
+        url=f"http://localhost:{port}/v1/chat/completions",
+        headers={"Content-Type": "application/json"},
+        json=data_json,
+        # timeout=completion_request_timeout
     )
     output_text = completion.json()['choices'][0]['message']['content'].strip()
     output_text = output_text.replace('<end_of_turn>', '').strip()
