@@ -1,0 +1,11 @@
+torch
+transformers
+accelerate
+pandas
+sentencepiece
+openai 
+sympy
+numpy
+rich
+vllm
+flashinfer-python
