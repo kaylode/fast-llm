@@ -1,16 +1,15 @@
 import time
-from inferencePipeline import loadPipeline, loadConfig
-from fastllm_evaluation.dataloader import load_questions_from_file
-from fastllm_evaluation.utilities import seed_everything, get_env_var, calculate_total_output_tokens
+from inferencePipelineVLLM import loadPipeline, loadConfig
+import pandas as pd
+import json
 
 def run_evaluation():
     
+    df = pd.read_csv('data/final/questions_1611.csv')
     # Load the inference pipeline 
-    seed_everything(get_env_var('SEED', '42', int))
+    questions = df.to_dict(orient='records')
 
     # Load configuration
-    config = loadConfig()
-    questions = load_questions_from_file(config.datasets)
     print(f"Number of questions loaded: {len(questions)}")
 
     # Load pipeline
@@ -23,10 +22,12 @@ def run_evaluation():
     elapsed_time = time.perf_counter()- start_time
     print(f'Total inference time: {elapsed_time:.2f} seconds')
 
-    total_output_tokens = calculate_total_output_tokens(answers)
+    total_output_tokens = sum([len(ans['answer'].split()) for ans in answers])
     print(f"Total output tokens: {total_output_tokens}")
 
     print("Throughput (tokens/sec): ", total_output_tokens/elapsed_time)
+
+    json.dump(answers, open('vllm_answers_topic_routing.json', 'w'), indent=4)
 
 
 if __name__ == '__main__':
