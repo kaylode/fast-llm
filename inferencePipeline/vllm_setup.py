@@ -11,11 +11,9 @@ def get_vllm_model(config:ExperimentConfig, i) -> vllm.LLM:
     llm = vllm.LLM(
         config.MODEL_LIST[i]['GGUF_FILE'],
         gpu_memory_utilization=0.9, 
-        tokenizer=config.MODEL_LIST[i]['TOKENIZER_PATH'],
         dtype="half", 
-        enable_prefix_caching=True,
         disable_log_stats=True,  # Monitor performance
-        # swap_space=4,  # GB of CPU swap space per GPU
+        swap_space=4,  # GB of CPU swap space per GPU
         enable_prefix_caching=True,
         enforce_eager=True,
         max_model_len=8192,

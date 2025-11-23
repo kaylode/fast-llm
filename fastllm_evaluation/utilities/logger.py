@@ -2,7 +2,7 @@ import wandb
 import os
 import os.path as osp
 import json
-from inferencePipeline.config import dump_config_instance
+from inferencePipeline.config import dump_config_instance, ExperimentConfig
 
 def get_env_var(key, default=None, cast_type=None):
     """Get environment variable with optional type casting"""
@@ -18,7 +18,7 @@ def get_env_var(key, default=None, cast_type=None):
     return value
 
 
-def init_wandb(config):
+def init_wandb(config: ExperimentConfig):
     # Wandb configuration
     wandb_mode = get_env_var('WANDB_MODE', 'offline')
     do_log_wandb = wandb_mode != 'offline'
@@ -67,13 +67,9 @@ def init_wandb(config):
         exp_name += f"-Q{gguf_q}"
         tags.append(f"GGUF_Q:{gguf_q}")
     
-    if config.TOPIC_ROUTING:
-        exp_name += f"-TopicRouting"
-        tags.append(f"TOPIC_ROUTING:{config.TOPIC_ROUTING}")
-
-        if config.Routers.Math.USE_PYTHON_CODE:
-            exp_name += f"-CodeExec"
-            tags.append(f"USE_PYTHON_CODE")
+    if config.Routers.Math.USE_PYTHON_CODE:
+        exp_name += f"-CodeExec"
+        tags.append(f"USE_PYTHON_CODE")
 
     if config.SORT_QUESTIONS:
         exp_name += f"-SortQuestions"
@@ -96,7 +92,7 @@ def init_wandb(config):
             "entity": wandb_entity,
             "project": wandb_project,
             "reinit": True,
-            "group": f"finale",
+            "group": f"finale-vllm",
             "job_type": "test",
             "tags": tags,
             "resume": "allow",

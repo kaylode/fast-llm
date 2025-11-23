@@ -11,11 +11,18 @@ from pydantic import BaseModel, Field
 port = os.getenv("LLM_PORT", 30000)
 host = os.getenv("LLM_HOST", "localhost")
 
-backend = sgl.RuntimeEndpoint(f"http://{host}:{port}")
-sgl.set_default_backend(backend)
-sgl.flush_cache(backend)
-print(f"Server started on http://{host}:{port}")
-
+try:
+    backend = sgl.RuntimeEndpoint(f"http://{host}:{port}")
+    sgl.set_default_backend(backend)
+except:
+    print(f"Failed to set default backend to http://{host}:{port}")
+    raise Exception("Failed to set default backend")
+try:
+    sgl.flush_cache(backend)
+    print(f"Server started on http://{host}:{port}")
+except Exception as e:
+    print(f"Failed to connect to server on http://{host}:{port}: {e}")  
+    
 class AnswerSchema(BaseModel):
     context: str = Field(..., description="Context of the question and expected answer.")
     analysis: str = Field(..., description="Detailed analysis of the candidate answer.")

@@ -20,7 +20,6 @@ def run_evaluation():
     questions = load_questions_from_file(config.datasets)
     print(f"Number of questions loaded: {len(questions)}")
 
-
     # Load pipeline
     print("Loading pipeline")
     pipeline = loadPipeline()
@@ -34,7 +33,7 @@ def run_evaluation():
     # Judge model kwargs from environment variables
     evaluator = MetricEvaluation(
         judge_model_name=get_env_var('JUDGE_MODEL_NAME', 'localhost'),
-        topic_classification=config.TOPIC_ROUTING,
+        topic_classification=True,
         result_folder=result_folder,
         do_log_wandb=do_log_wandb,
         judge_model_kwargs={

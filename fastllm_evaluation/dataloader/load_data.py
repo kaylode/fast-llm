@@ -567,6 +567,7 @@ def load_questions_from_file(file_paths: List[str]):
 
     # Reid to make questionID unique
     df = pd.DataFrame(questions)
+    df = df.drop_duplicates()
     df['questionID'] = range(len(df))
     questions = df.to_dict(orient='records')
     return questions

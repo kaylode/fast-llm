@@ -6,8 +6,8 @@ class ExperimentConfig:
     """Experiment Configuration"""
     
     # Directory Configuration
-    MODEL_CACHE_DIR = '/home/nhtlong/fast-llm-llamafile/cache-hf'
-    # MODEL_CACHE_DIR = "/app/models/"
+    # MODEL_CACHE_DIR = '/home/nhtlong/fast-llm-llamafile/cache-hf'
+    MODEL_CACHE_DIR = "/app/models/"
     SRC_CACHE_DIR = os.path.realpath(os.path.join(os.path.dirname(__file__), "../"))
 
     
@@ -29,9 +29,9 @@ class ExperimentConfig:
 
     MODEL_LIST = [
         {
-            "MODEL_NAME": "Qwen/Qwen3-4B",
-            "GGUF_FILE": os.path.join(SRC_CACHE_DIR, 'inferencePipeline', "Qwen3-4B-Q4_K_M.gguf"),
-            'TOKENIZER_PATH': "models/Qwen3-4B",
+            "MODEL_NAME": "Qwen/Qwen3-0.6B",
+            "GGUF_FILE": os.path.join(SRC_CACHE_DIR, 'inferencePipeline', "qwen3-0.6b.Q4_K_M.gguf"),
+                                    #   "Qwen3-4B-Q4_K_M.gguf"),
         },
     ]
        
@@ -40,8 +40,8 @@ class ExperimentConfig:
     
     class Routers:
         # Number of workers for concurrent requests
-        N_WORKERS = 0
-        BATCH_SIZE = 64
+        N_WORKERS = 16
+        BATCH_SIZE = 128
         SHUFFLE = False
 
         class Default:
@@ -56,14 +56,14 @@ class ExperimentConfig:
             PORTS = [1234]
 
         class Math:
-            SYSTEM_PROMPT = "Solve the following math problem step by step. Use standard mathematical notation. Minimize text. Make sure to put the answer (and only answer) inside \\boxed{}.\n"
+            SYSTEM_PROMPT = "Solve the following math problem step by step. Make sure to put the answer (and only answer) inside \\boxed{}.\n"
             # SYSTEM_PROMPT = "Solve the following math problem step by step. Make sure to put the answer (and only answer) inside \\boxed{}.\n"
             PROMPT = "\n{question}"
             DEFAULT_ANSWER = ""
-            MAX_NEW_TOKENS = 384
+            MAX_NEW_TOKENS = 512
 
             USE_PYTHON_CODE = False
-            MAX_NEW_TOKENS_PYTHON = 256
+            MAX_NEW_TOKENS_PYTHON = 512
             PYTHON_SYSTEM_PROMPT = "You excel at math and coding. Please provide the python code to solve the math problem by solving it step by step and returning the final answer. Import necessary Python libraries (only math, numpy and sympy)."
             PYTHON_PROMPT = "Solve this math question using Python code: {question}"
 
