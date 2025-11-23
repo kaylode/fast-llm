@@ -75,42 +75,49 @@ class PythonREPL:
         self.timeout = timeout
 
     def __call__(self, query: str) -> Tuple[bool, str]:
-        with tempfile.TemporaryDirectory() as temp_dir:
-            temp_file_path = os.path.join(temp_dir, "tmp.py")
-            with open(temp_file_path, "w", encoding="utf-8") as f:
-                f.write(query)
+        temp_dir = '/tmp/'            
+        temp_file_path = os.path.join(temp_dir, "tmp.py")
+        with open(temp_file_path, "w", encoding="utf-8") as f:
+            f.write(query)
 
-            try:
-                result = subprocess.run(
-                    ["python3", temp_file_path],
-                    capture_output=True,
-                    check=False,
-                    text=True,
-                    timeout=self.timeout,
-                )
-            except subprocess.TimeoutExpired:
-                return False, f"Execution timed out after {self.timeout} seconds."
+        try:
+            python_cmd = "python3"
 
-            stdout = result.stdout.strip()
-            stderr = result.stderr.strip()
+            checkPython3 = subprocess.run(f"{python_cmd} -c 'import numpy; import sympy; import math'", 
+                shell=True, capture_output=True, text=True)
+            
+            if checkPython3.returncode != 0:
+                python_cmd = "python"
+            result = subprocess.run(
+                [python_cmd, temp_file_path],
+                capture_output=True,
+                check=False,
+                text=True,
+                timeout=self.timeout,
+            )
+        except subprocess.TimeoutExpired:
+            return False, f"Execution timed out after {self.timeout} seconds."
 
-            if result.returncode == 0:
-                return True, stdout
-            else:
-                # Process the error message to remove the temporary file path
-                error_lines = stderr.split("\n")
-                cleaned_errors = []
-                for line in error_lines:
-                    if temp_file_path in line:
-                        # Remove the path from the error line
-                        line = line.replace(temp_file_path, "<temporary_file>")
-                    cleaned_errors.append(line)
-                cleaned_error_msg = "\n".join(cleaned_errors)
-                # Include stdout in the error case
-                combined_output = (
-                    f"{stdout}\n{cleaned_error_msg}" if stdout else cleaned_error_msg
-                )
-                return False, combined_output
+        stdout = result.stdout.strip()
+        stderr = result.stderr.strip()
+
+        if result.returncode == 0:
+            return True, stdout
+        else:
+            # Process the error message to remove the temporary file path
+            error_lines = stderr.split("\n")
+            cleaned_errors = []
+            for line in error_lines:
+                if temp_file_path in line:
+                    # Remove the path from the error line
+                    line = line.replace(temp_file_path, "<temporary_file>")
+                cleaned_errors.append(line)
+            cleaned_error_msg = "\n".join(cleaned_errors)
+            # Include stdout in the error case
+            combined_output = (
+                f"{stdout}\n{cleaned_error_msg}" if stdout else cleaned_error_msg
+            )
+            return False, combined_output
 
 
 

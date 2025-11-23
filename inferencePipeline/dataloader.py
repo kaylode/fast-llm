@@ -1,5 +1,6 @@
 from typing import *
 import torch.utils.data as data
+
 from .config import ExperimentConfig
 
 class CustomDataset(data.Dataset):
@@ -9,7 +10,7 @@ class CustomDataset(data.Dataset):
             tokenizer, sort_questions: bool = False,
             system_prompt: str = "",
             user_prompt: str = "{question}",
-            no_think: bool = True
+            no_think: bool = True,
         ):
         self.questions = questions
         self.tokenizer = tokenizer
@@ -54,24 +55,33 @@ class CustomDataLoader(data.DataLoader):
     def __getitem__(self, index):
         return super().__getitem__(index)
 
-def get_dataloader(questions: List[dict],  tokenizer, config: ExperimentConfig, subject: str = 'general') -> CustomDataLoader:
+def get_dataloader(questions: List[dict],  tokenizer, config: ExperimentConfig, subject: str = 'general', use_python_code: bool = False, no_think: bool = True) -> CustomDataLoader:
     """Create a DataLoader for the given dataset.
-
     Args:
-        dataset_path (str): Path to the dataset file (CSV).
-        batch_size (int): Number of samples per batch.
-        shuffle (bool): Whether to shuffle the data.
-        num_workers (int): Number of subprocesses to use for data loading.
+        use_python_code (bool): To override the use of python code execution for math questions, otherwise use config.Routers.Math.USE_PYTHON_CODE
     """
+
     # Implement the logic to create and return a DataLoader
     router_config = ExperimentConfig.get_topic_router_config(subject)
-    dataset = CustomDataset(
-        questions=questions, 
-        tokenizer=tokenizer, 
-        sort_questions=config.SORT_QUESTIONS, 
-        system_prompt=router_config.SYSTEM_PROMPT, 
-        user_prompt=router_config.PROMPT
-    )
+
+    if subject in ['math', 'algebra'] and getattr(router_config, 'PYTHON_SYSTEM_PROMPT', False) and use_python_code:
+        dataset = CustomDataset(
+            questions=questions, 
+            tokenizer=tokenizer, 
+            sort_questions=config.SORT_QUESTIONS, 
+            system_prompt=router_config.PYTHON_SYSTEM_PROMPT, 
+            user_prompt=router_config.PYTHON_PROMPT,
+            no_think=no_think,
+        )
+    else:
+        dataset = CustomDataset(
+            questions=questions, 
+            tokenizer=tokenizer, 
+            sort_questions=config.SORT_QUESTIONS, 
+            system_prompt=router_config.SYSTEM_PROMPT, 
+            user_prompt=router_config.PROMPT,
+            no_think=no_think,
+        )
     dataloader = CustomDataLoader(dataset, batch_size=config.Routers.BATCH_SIZE, shuffle=config.Routers.SHUFFLE, num_workers=config.Routers.N_WORKERS)
     return dataloader
 

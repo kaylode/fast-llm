@@ -1,8 +1,6 @@
---extra-index-url https://download.pytorch.org/whl/cpu
-torch==2.9.0+cpu
-transformers==4.57.1
-accelerate==1.11.0
-pandas==2.3.3
-
-sentencepiece
-openai 
+--extra-index-url https://download.pytorch.org/whl/cu121
+torch==2.2.0+cu121
+fschat 
+accelerate 
+autoawq
+vllm
