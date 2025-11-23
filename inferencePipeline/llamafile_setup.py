@@ -70,7 +70,8 @@ def llamafile_setup(config: ExperimentConfig):
     cache_dir = config.MODEL_CACHE_DIR
     src_cache_dir = config.SRC_CACHE_DIR
     
-   
+    print("Setup binaries...", flush=True)
+    print("Source cache dir:", src_cache_dir, flush=True)
     cosmos_src = osp.join(src_cache_dir, "inferencePipeline/cosmos")
     llamafile_src = osp.join(src_cache_dir, "inferencePipeline/llamafile-0.9.3")
     cosmos_tmp = "/tmp/cosmos"
@@ -80,6 +81,8 @@ def llamafile_setup(config: ExperimentConfig):
         if os.path.exists(dst):
             shutil.rmtree(dst)
         shutil.copytree(src, dst)
+        
+    print("Granting execute permissions...", flush=True)
     # 2. chmod tất cả file trong 2 folder ra /tmp
     for folder in [cosmos_tmp, llamafile_tmp]:
         for root, dirs, files in os.walk(folder):
@@ -89,26 +92,28 @@ def llamafile_setup(config: ExperimentConfig):
     os.environ["PATH"] += os.pathsep + cosmos_tmp + os.pathsep + os.path.join(llamafile_tmp, "bin")
     # print("Updated PATH:", os.environ["PATH"], flush=True)
     
-
+    print("Preparing models...", flush=True)
 
     for model_dict in config.MODEL_LIST:
         model_name = model_dict['MODEL_NAME']
         model_stem = model_name.split('/')[-1]
         expected_output_gguf = model_stem + f'_{model_dict["GGUF_Q"]}.gguf'
-        expected_output_gguf = os.path.join('./exported/', model_stem, expected_output_gguf)
+        expected_output_gguf_q = os.path.join(src_cache_dir, 'exported/', model_stem, expected_output_gguf)
         if osp.exists(model_dict.get('GGUF_FILE', '')):
+            print(f"Using provided GGUF file {model_dict['GGUF_FILE']}, skipping conversion.")
             gguf_file = model_dict['GGUF_FILE']
-        elif osp.exists(expected_output_gguf):
-            gguf_file = expected_output_gguf
+        elif osp.exists(expected_output_gguf_q):
+            gguf_file = expected_output_gguf_q
             print(f"Found existing GGUF file {gguf_file}, skipping conversion.")
         else:
             print(f"Loading model `{model_name}` from cache dir `{cache_dir}`")    
             print("No GGUF file provided, converting from HuggingFace to GGUF format...")
-            gguf_file, _ = prep_model(model_name=model_name, cache_dir=cache_dir, hf_saved_dir=f'./exported/')
+            gguf_file, _ = prep_model(model_name=model_name, cache_dir=cache_dir, hf_saved_dir=os.path.join(src_cache_dir, 'exported/'))
             gguf_file, _ = quantize_model(gguf_file, model_dict['GGUF_Q'])
         model_dict['GGUF_FILE'] = gguf_file
     print(config.MODEL_LIST)
-    
+
+    print("Starting LlamaFile convert...", flush=True)
     for model_dict in config.MODEL_LIST:
         saved_gguf_stem = model_dict['GGUF_FILE'].split('/')[-1].replace('.gguf', '')
         if osp.exists(f'./{saved_gguf_stem}.llamafile'):
@@ -143,7 +148,7 @@ def llamafile_setup(config: ExperimentConfig):
             cmd = f"./{model_dict['LLAMAFILE']} {LLAMAFILE_FLAGS} --port {port}"
             
             print(f" -> Starting Instance {i+1} on port {port} (Log: {log_filename}) with flags: {LLAMAFILE_FLAGS}")
-            
+             
             process = subprocess.Popen(
                 cmd,
                 shell=True,
@@ -154,17 +159,23 @@ def llamafile_setup(config: ExperimentConfig):
             )
             processes.append(process)
             i+=1
-        time.sleep(5)  # wait a bit before starting next model
-
+            time.sleep(5)  # wait a bit before starting next model
+            
     print("--- LlamaFile server process started, waiting for it to be ready... ---")
     # threading.Thread(target=start_server, daemon=True).start()
     time.sleep(20)
-
     # check process is running
     status = all(p.poll() is None for p in processes)
     print("server is running", status)
     return status, processes
 
+def test(response_text):
+    from .coding import PythonREPL, AnswerExtractor, _try_parse_code_answer
+    python_executor = PythonREPL()
+    answer_extractor = AnswerExtractor()
+    answer, code_exec_error, python_code = _try_parse_code_answer(
+        answer_extractor, python_executor, response_text, previous_code=None)
+    return answer, code_exec_error, python_code
 
 def run_prompt(
         port:int, 
@@ -198,11 +209,13 @@ def run_prompt(
                 max_new_tokens=max_new_tokens,
                 max_completion_timeout=completion_request_timeout
             )
+
             if code_exec_error is None and math_answer is not None and math_answer != -1 and math_answer != '':
                 output_text = math_answer
                 terminate_early = True
             answer['python_code'] = python_code
             answer['code_exec_error'] = code_exec_error
+            answer['stdout'] = math_answer
 
         if not terminate_early:
 
@@ -229,9 +242,9 @@ def run_prompt(
                 'max_tokens': max_new_tokens,
                 'max_completion_tokens': max_new_tokens,
                 "cache_prompt": True,
-                'temperature': 0.0,
-                'top_k': 1,
-                'min_p': 0.1,
+                # 'temperature': 0.0,
+                # 'top_k': 1,
+                # 'min_p': 0.1,
             }
             completion = requests.post(
                 url=f"http://localhost:{port}/v1/chat/completions",
@@ -248,14 +261,35 @@ def run_prompt(
         # timeout hoặc lỗi -> trả placeholder
         output_text = default_answer if default_answer != '' else "[ERROR] Exception during inference: " + str(e)
 
-        answer = {
-            "questionID": prompt['questionID'],
-            "error": str(e),
-            "answer": output_text,
-            'topic': prompt.get("topic", "general"),
-        }
+        answer['error'] = str(e)
+        # = {
+        #     "questionID": prompt['questionID'],
+        #     "answer": output_text,
+        #     "error": str(e),
+        #     'topic': prompt.get("topic", "general"),
+        # }
     
     return answer
+
+def test_llamacall(CONFIG: ExperimentConfig):
+    import pandas as pd
+    import rich
+    src_cache_dir = CONFIG.SRC_CACHE_DIR 
+    df_path = os.path.join(src_cache_dir, "inferencePipeline/questions_1611.csv")
+    questions_df = pd.read_csv(df_path)
+    questions_df["subject"] = questions_df["topic"]
+    questions_df.loc[questions_df["subject"] == "science", "subject"] = "general"
+    questions_df = questions_df[questions_df["subject"].isin(["math", "algebra"])]
+    questions = questions_df.to_dict(orient="records")[:10]
+    for i, q in enumerate(questions):
+        rich.print(run_prompt(
+            port=1234,
+            router_config=get_topic_router_config(q['subject'], CONFIG),
+            prompt=q,
+            model_name=CONFIG.PORT_TO_MODEL[1234],
+            max_question_tokens=CONFIG.MAX_QUESTION_TOKENS,
+            completion_request_timeout=CONFIG.COMPLETION_REQUEST_TIMEOUT,
+        ), flush=True)
 
 def get_topic_router_config(topic: str, config: ExperimentConfig):
     topic = topic.lower()
@@ -280,15 +314,22 @@ def llamafile_call(questions: list[dict], config: ExperimentConfig):
     
     progress_bar = tqdm(total=len(questions), desc="Processing questions", position=0, leave=True)
     lock = threading.Lock()
-
+    counter = {}
+    for port in config.PORT_TO_MODEL.keys():
+        counter[port] = 0
+        
     with ThreadPoolExecutor(max_workers=config.Routers.N_WORKERS) as executor:
         futures = {}
         
-        # --- Round-Robin ---
         for i, p in enumerate(questions):
-
             router_config = get_topic_router_config(p.get('topic', 'default'), config)
-            assigned_port = random.choice(router_config.PORTS) #TODO: change to load balance
+            # load balance based on ports in use
+            # choose port with least current tasks
+            assigned_ports = router_config.PORTS
+            least_used_port = min(assigned_ports, key=lambda port: counter[port])
+            counter[least_used_port] += 1
+            assigned_port = least_used_port
+            # assigned_port = random.choice(router_config.PORTS) #TODO: change to load balance
             model_name = config.PORT_TO_MODEL[assigned_port]
             
             # Submit task 

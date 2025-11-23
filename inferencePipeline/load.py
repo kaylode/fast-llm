@@ -13,7 +13,7 @@ os.environ['TRANSFORMERS_OFFLINE'] = '1'
 ## During local testing, these can be overriden by setting in the .env file
 from .llamafile_setup import llamafile_setup, llamafile_call
 from .routing import classify_question_topic, test_classify_question_topic, classify_question_topic_new
-from .coding import test_code_execution
+# from .coding import test_code_execution
 
 from .config import loadConfig
 CONFIG = loadConfig()
@@ -21,20 +21,21 @@ CONFIG = loadConfig()
 class MyModel:
  
 	def __init__(self):
-		
+		from .llamafile_setup import test_llamacall
 		# env_vars = {k:v for k,v in os.environ.items()}
 		# print(json.dumps(env_vars, indent=4))
-		
+		print("Starting LlamaFile setup...")
 		status_code, processes = llamafile_setup(CONFIG)
 		if not status_code:
 			raise RuntimeError("LlamaFile server failed to start.")
 		
 		self.processes = processes
 		print("LlamaFile server started successfully.")
-
-		test_code_execution(CONFIG)
+		# test_code_execution(CONFIG)
 		# test_classify_question_topic(CONFIG)
-
+		test_llamacall(CONFIG)
+		print("Tested LlamaFile call successfully.")
+		
 	def __call__(self, questions):
 		print(f"Received {len(questions)} questions for inference.")
 		print(questions[:10])
@@ -43,18 +44,27 @@ class MyModel:
 		# Sort questions by length (longest to shortest) for better batching, keep indexes
 		# ALso by lexical order to better caching
 		all_questions = questions[:]
-		if CONFIG.SORT_QUESTIONS:
-			all_questions = sorted(all_questions, key=lambda x: (len(x['question'].split()), x['question']))
 
 		if CONFIG.TOPIC_ROUTING:
 			# classify topics first, then call llamafile_call with topic-specific prompts
 			print("Using topic routing for inference.")
 			all_questions = classify_question_topic_new(all_questions, config=CONFIG)
+		
+		if CONFIG.SORT_QUESTIONS:
+			# sort by topic first, then by length
+			all_questions = sorted(all_questions, key=lambda x: (x['topic'], len(x['question'].split()), x['question']))
+			# all_questions = sorted(all_questions, key=lambda x: (len(x['question'].split()), x['question']))
 
 		results = llamafile_call(
 			questions=all_questions,
 			config=CONFIG
 		)
+		if results is None:
+			print("🚨 ERROR: llamafile_call returned None. Check llamafile server status and logs.")
+		else:
+			print(f"Completed inference for {len(results)} questions.", flush=True)
+			print(results[:10], flush=True)
+		
 		if CONFIG.SORT_QUESTIONS:
 			# restore original order
 			results = sorted(results, key=lambda x: original_order[x['questionID']])

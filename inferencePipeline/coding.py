@@ -75,14 +75,14 @@ class PythonREPL:
         self.timeout = timeout
 
     def __call__(self, query: str) -> Tuple[bool, str]:
+        
         with tempfile.TemporaryDirectory() as temp_dir:
             temp_file_path = os.path.join(temp_dir, "tmp.py")
             with open(temp_file_path, "w", encoding="utf-8") as f:
                 f.write(query)
-
             try:
                 result = subprocess.run(
-                    ["python3", temp_file_path],
+                    ["python", temp_file_path],
                     capture_output=True,
                     check=False,
                     text=True,
@@ -90,13 +90,13 @@ class PythonREPL:
                 )
             except subprocess.TimeoutExpired:
                 return False, f"Execution timed out after {self.timeout} seconds."
-
             stdout = result.stdout.strip()
             stderr = result.stderr.strip()
 
             if result.returncode == 0:
                 return True, stdout
             else:
+
                 # Process the error message to remove the temporary file path
                 error_lines = stderr.split("\n")
                 cleaned_errors = []
@@ -166,9 +166,9 @@ def _solve_math_question_using_code(system_prompt:str, user_prompt:str, question
         'max_tokens': max_new_tokens,
         'max_completion_tokens': max_new_tokens,
         "cache_prompt": True,
-        'temperature': 0.0,
-        'top_k': 1,
-        'min_p': 0.1,
+        # 'temperature': 0.0,
+        # 'top_k': 1,
+        # 'min_p': 0.1,
     }
     completion = requests.post(
         url=f"http://localhost:{port}/v1/chat/completions",
