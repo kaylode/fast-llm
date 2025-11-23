@@ -5,7 +5,6 @@ Mostly for math problem solving.
 import os
 import re
 import math
-import tempfile
 import subprocess
 from typing import *
 import logging
@@ -75,42 +74,49 @@ class PythonREPL:
         self.timeout = timeout
 
     def __call__(self, query: str) -> Tuple[bool, str]:
-        with tempfile.TemporaryDirectory() as temp_dir:
-            temp_file_path = os.path.join(temp_dir, "tmp.py")
-            with open(temp_file_path, "w", encoding="utf-8") as f:
-                f.write(query)
+        temp_dir = '/tmp/'            
+        temp_file_path = os.path.join(temp_dir, "tmp.py")
+        with open(temp_file_path, "w", encoding="utf-8") as f:
+            f.write(query)
 
-            try:
-                result = subprocess.run(
-                    ["python3", temp_file_path],
-                    capture_output=True,
-                    check=False,
-                    text=True,
-                    timeout=self.timeout,
-                )
-            except subprocess.TimeoutExpired:
-                return False, f"Execution timed out after {self.timeout} seconds."
+        try:
+            python_cmd = "python3"
 
-            stdout = result.stdout.strip()
-            stderr = result.stderr.strip()
+            checkPython3 = subprocess.run(f"{python_cmd} -c 'import numpy; import sympy; import math'", 
+                shell=True, capture_output=True, text=True)
+            
+            if checkPython3.returncode != 0:
+                python_cmd = "python"
+            result = subprocess.run(
+                [python_cmd, temp_file_path],
+                capture_output=True,
+                check=False,
+                text=True,
+                timeout=self.timeout,
+            )
+        except subprocess.TimeoutExpired:
+            return False, f"Execution timed out after {self.timeout} seconds."
 
-            if result.returncode == 0:
-                return True, stdout
-            else:
-                # Process the error message to remove the temporary file path
-                error_lines = stderr.split("\n")
-                cleaned_errors = []
-                for line in error_lines:
-                    if temp_file_path in line:
-                        # Remove the path from the error line
-                        line = line.replace(temp_file_path, "<temporary_file>")
-                    cleaned_errors.append(line)
-                cleaned_error_msg = "\n".join(cleaned_errors)
-                # Include stdout in the error case
-                combined_output = (
-                    f"{stdout}\n{cleaned_error_msg}" if stdout else cleaned_error_msg
-                )
-                return False, combined_output
+        stdout = result.stdout.strip()
+        stderr = result.stderr.strip()
+
+        if result.returncode == 0:
+            return True, stdout
+        else:
+            # Process the error message to remove the temporary file path
+            error_lines = stderr.split("\n")
+            cleaned_errors = []
+            for line in error_lines:
+                if temp_file_path in line:
+                    # Remove the path from the error line
+                    line = line.replace(temp_file_path, "<temporary_file>")
+                cleaned_errors.append(line)
+            cleaned_error_msg = "\n".join(cleaned_errors)
+            # Include stdout in the error case
+            combined_output = (
+                f"{stdout}\n{cleaned_error_msg}" if stdout else cleaned_error_msg
+            )
+            return False, combined_output
 
 
 
@@ -183,60 +189,18 @@ def _solve_math_question_using_code(system_prompt:str, user_prompt:str, question
     return output_text
 
 def solve_math_question_using_code(
-        system_prompt:str, user_prompt:str, 
-        question: str, port:int, model_name:str,
-        max_new_tokens:int=128, 
-        max_completion_timeout:int=60, 
+        responses: List[str],  
     ):
     """Main function to solve math question using code execution."""
-    response_text = _solve_math_question_using_code(
-        system_prompt, user_prompt, 
-        question, port, max_new_tokens, 
-        max_completion_timeout, model_name
-    )
+
     python_executor = PythonREPL()
     answer_extractor = AnswerExtractor()
-    answer, code_exec_error, python_code = _try_parse_code_answer(
-        answer_extractor, python_executor, response_text, previous_code=None)
-    return answer, code_exec_error, python_code
 
-
-def test_code_execution(config: ExperimentConfig):
-    questions = [
-        "Could you explain why matrices help solve { x + y = 5 ; x - y = 1 }?",
-        "What kind of function has a graph that is a straight line?",
-
-        "Jane's quiz scores were 98, 97, 92, 85 and 93. What was her mean score?\nChoose from list below: \n\tA. 92\n\tB. 93\n\tC. 94.5\n\tD. 95",
-
-        "A worker on an assembly line takes 7 hours to produce 22 parts. At that rate how many parts can she produce in 35 hours?\nChoose from list below: \n\tA. 220 parts\n\tB. 770 parts\n\tC. 4 parts\n\tD. 110 parts",
-
-        "Simplify and write the result with a rational denominator: $$\\sqrt{\\sqrt[3]{\\sqrt{\\frac{1}{729}}}}$$\nChoose from list below: \n\tA. \\frac{3\\sqrt{3}}{3}\n\tB. \\frac{1}{3}\n\tC. \\sqrt{3}\n\tD. \\frac{\\sqrt{3}}{3}",
-
-        "Maria spends $9 on lunch each day she is at work. To find how much money she spends on lunch during a 5-day work week she multiplies 5 \u00d7 9. How much money does Maria spend on lunch during a 5-day work week?\nChoose from list below: \n\tA. $40 \n\tB. $45 \n\tC. $50 \n\tD. $59 ",
-
-        "An investment of $\\$$10,000 is made in a government bond that will pay 6$\\%$ interest compounded annually. At the end of five years, what is the total number of dollars in this investment? Express your answer to the nearest whole number.",
-
-        "The range of the function $g(x) = \\frac{2}{2+4x^2}$ can be written as an interval $(a,b]$. What is $a+b$?",
-
-        "In the polynomial $(ax^6+bx^8+cx^3+d)(x^5+ex^4+f)(x^2+gx+h)$, letters $a$ through $h$ are all nonzero constants. What is the degree of the polynomial?"
-    ]
-
-    def run_single_test(i):
-        answer, code_exec_error, python_code = solve_math_question_using_code(
-            system_prompt = config.Routers.Math.PYTHON_SYSTEM_PROMPT,
-            user_prompt = config.Routers.Math.PYTHON_PROMPT,
-            question = questions[i],
-            port = config.Routers.Math.PORTS[0],
-            model_name = config.PORT_TO_MODEL[config.Routers.Math.PORTS[0]],
-            max_new_tokens = config.Routers.Math.MAX_NEW_TOKENS,
-            max_completion_timeout = config.COMPLETION_REQUEST_TIMEOUT
+    answers = []
+    for response_text in responses:
+        answer, code_exec_error, python_code = _try_parse_code_answer(
+            answer_extractor, python_executor, 
+            response_text, previous_code=None
         )
-        print("\nExtracted Python Code:")
-        print(python_code)
-        print("\nExecution Error (if any):")
-        print(code_exec_error)
-        print("\nFinal Answer:")
-        print(answer)
-
-    run_single_test(0)
-    
+        answers.append((answer, code_exec_error, python_code))
+    return answers

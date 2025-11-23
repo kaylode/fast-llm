@@ -11,7 +11,7 @@ os.environ['TRANSFORMERS_OFFLINE'] = '1'
 
 ## Adjust these when submitting to leaderboard
 ## During local testing, these can be overriden by setting in the .env file
-from .llamafile_setup import llamafile_setup, llamafile_call, test_llamacall_chinese
+from .llamafile_setup import llamafile_setup, llamafile_call, test_llamacall
 from .routing import classify_question_topic, test_classify_question_topic, classify_question_topic_new
 from .coding import test_code_execution
 
@@ -32,6 +32,7 @@ class MyModel:
 		self.processes = processes
 		print("LlamaFile server started successfully.")
 
+		# test_llamacall(CONFIG)
 		# test_llamacall_chinese(CONFIG)
 		# test_code_execution(CONFIG)
 		# test_classify_question_topic(CONFIG)

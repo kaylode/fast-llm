@@ -228,9 +228,9 @@ def run_prompt(
                 'max_tokens': max_new_tokens,
                 'max_completion_tokens': max_new_tokens,
                 "cache_prompt": True,
-                'temperature': 0.0,
-                'top_k': 1,
-                'min_p': 0.1,
+                # 'temperature': 0.0,
+                # 'top_k': 1,
+                # 'min_p': 0.1,
             }
             completion = requests.post(
                 url=f"http://localhost:{port}/v1/chat/completions",
@@ -379,16 +379,7 @@ def test_llamacall_chinese(config):
 def test_llamacall(config):
 
     system_prompt = config.Routers.History.SYSTEM_PROMPT
-    prompt_text = """Which of the following is archaeologica
-l evidence of social stratification and inequality?\nChoose from
- list below: \n\tA. Burials without exotic grave goods also cont
-ain bones indicating that they engaged in less strenuous labor.\
-n\tB. Burials with exotic grave goods also contain bones indicat
-ing that they engaged in less strenuous labor.\n\tC. Burials all
- contain equal amounts of exotic grave goods, but some are more 
-impressive than others.\n\tD. Burials contain bones indicating t
-hat people were segregated based on gender, stature, and persona
-l capabilities, including artistic abilities."""
+    prompt_text = """An investment of $\\$$10,000 is made in a government bond that will pay 6$\\%$ interest compounded annually. At the end of five years, what is the total number of dollars in this investment? Express your answer to the nearest whole number."""
     port = config.Routers.History.PORTS[0]
     max_new_tokens = config.Routers.History.MAX_NEW_TOKENS
     completion_request_timeout = config.COMPLETION_REQUEST_TIMEOUT
