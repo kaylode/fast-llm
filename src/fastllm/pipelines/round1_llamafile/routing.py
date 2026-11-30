@@ -5,7 +5,7 @@ It takes the topic from the question's own ``subject``/``topic`` field, so no
 model prediction is involved. Answers are tagged ``topic_source="label"``, so
 routing accuracy is never reported for them.
 
-``classify_question_topic`` asks the model to classify each question through
+``classify_question_topic`` (the default since the competition) asks the model to classify each question through
 the llamafile server (grammar-constrained for non-Qwen models). Answers are
 tagged ``topic_source="llm"``, and routing accuracy is measured against the
 gold labels.
@@ -38,7 +38,7 @@ def route_by_label(questions: list[dict]) -> list[dict]:
     return routed
 
 
-def _classify_one(question: str, config: ExperimentConfig) -> str:
+def _classify_one(question: str, config: ExperimentConfig) -> tuple[str, int]:
     cfg = config.Routers.TopicRouting
     port = random.choice(cfg.PORTS)
     prompt_text = cfg.PROMPT.format(question=question)
@@ -50,12 +50,19 @@ def _classify_one(question: str, config: ExperimentConfig) -> str:
     payload["messages"].append({"role": "user", "content": prompt_text})
     try:
         resp = requests.post(f"http://localhost:{port}/v1/chat/completions", json=payload, timeout=30)
-        topic = resp.json()["choices"][0]["message"]["content"]
-        topic = topic.replace("<end_of_turn>", "").replace("<think>", "").replace("</think>", "").strip().lower()
-        return topic if topic in TOPICS else "general"
+        body = resp.json()
+        tokens = int((body.get("usage") or {}).get("completion_tokens") or 0)
+        return parse_topic(body["choices"][0]["message"]["content"]), tokens
     except Exception as e:
         print(f"Topic classification failed: {e}")
-        return "general"
+        return "general", 0
+
+
+def parse_topic(text: str) -> str:
+    t = text.replace("<end_of_turn>", "").replace("<think>", "").replace("</think>", "").strip().lower()
+    t = t.strip(" .:\"'`\n")
+    first = t.split()[0] if t.split() else ""
+    return first if first in TOPICS else "general"
 
 
 def classify_question_topic(questions: list[dict], config: ExperimentConfig) -> list[dict]:
@@ -68,10 +75,10 @@ def classify_question_topic(questions: list[dict], config: ExperimentConfig) -> 
         for future in as_completed(futures):
             i = futures[future]
             try:
-                topic = future.result(timeout=config.PROCESS_REQUEST_TIMEOUT)
+                topic, tokens = future.result(timeout=config.PROCESS_REQUEST_TIMEOUT)
             except Exception:
-                topic = "general"
+                topic, tokens = "general", 0
             with lock:
-                results[i] = {**questions[i], "topic": topic, "topic_source": "llm"}
+                results[i] = {**questions[i], "topic": topic, "topic_source": "llm", "routing_tokens": tokens}
                 bar.update(1)
     return results

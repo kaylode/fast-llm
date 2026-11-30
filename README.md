@@ -9,9 +9,15 @@ It contains:
 
 - **The two scored submissions**, as runnable pipelines:
   - `round1-llamafile`: a quantised GGUF model served by Llamafile on a 16-core CPU,
-    with topic-specific prompts and an optional Python tool for math.
-  - `round2-vllm`: the same pipeline on vLLM (GPU), using Qwen3-4B Q4_K_M with an
+    with topic-specific prompts and a Python tool for math.
+  - `round2-vllm`: the same approach on vLLM (GPU), using Qwen3-4B Q4_K_M with an
     fp8 KV cache and prefix caching.
+
+  Both now **route questions with the model** (it classifies each question's topic
+  before answering), and both use the **Python math tool**. These are post-competition
+  changes: the submissions routed on the dataset's labels, and round 2 had no
+  code tool. Set `ROUTING_MODE="label"` / `USE_PYTHON_CODE=False` in a pipeline's
+  `config.py` to reproduce the scored runs. See [PROVENANCE.md](PROVENANCE.md).
 - **A Hugging Face Transformers baseline** (`hf-baseline`), with options for
   quantisation, attention type, static KV cache, speculative decoding,
   `torch.compile` and retrieval.
@@ -46,11 +52,12 @@ false on an older driver, install a matching build (for example from
 ```bash
 uv run fastllm pipelines
 
-# Round 1 on the default dev set; rule-based scoring (exact match + math grading)
+# Round 1 on the default dev set; rule-based scoring (exact match + math grading).
+# Reports routing accuracy too, since the model now routes.
 uv run fastllm benchmark --pipeline round1-llamafile --allow-code-exec
 
 # Round 2, judged by the SGLang server (start it first: make judge-server)
-uv run fastllm benchmark --pipeline round2-vllm --judge sglang
+uv run fastllm benchmark --pipeline round2-vllm --allow-code-exec --judge sglang
 
 # HF baseline on 50 questions from another set
 MODEL_NAME=Qwen/Qwen3-0.6B USE_GPU=1 uv run fastllm benchmark --pipeline hf-baseline \

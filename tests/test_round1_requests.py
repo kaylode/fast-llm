@@ -61,3 +61,37 @@ def test_long_questions_are_truncated_to_max_words(fake_server):
     q = {"questionID": 1, "question": "w " * 50, "topic": "general"}
     ans = run_prompt(fake_server, ExperimentConfig.Routers.Default, q, "gemma", 10, 10)
     assert ans["answer"] == "echo: " + " ".join(["w"] * 10)
+
+
+class _ClassifierHandler(_Handler):
+    def do_POST(self):
+        body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+        user = body["messages"][-1]["content"]
+        topic = "Math." if "+" in user else "geography"
+        data = json.dumps({"choices": [{"message": {"content": topic}}], "usage": {"completion_tokens": 2}}).encode()
+        self.send_response(200)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(data)))
+        self.end_headers()
+        self.wfile.write(data)
+
+
+def test_llm_routing_uses_question_text_only():
+    from fastllm.pipelines.round1_llamafile.config import loadConfig
+    from fastllm.pipelines.round1_llamafile.routing import classify_question_topic
+
+    server = HTTPServer(("localhost", 0), _ClassifierHandler)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    try:
+        cfg = loadConfig()
+        port = server.server_address[1]
+        cfg.Routers.TopicRouting.PORTS = [port]
+        cfg.PORT_TO_MODEL = {port: "Qwen/Qwen3-4B"}
+        qs = [{"questionID": 0, "question": "1 + 1?", "subject": "history"},
+              {"questionID": 1, "question": "Capital of Peru?", "subject": "geography"}]
+        routed = classify_question_topic(qs, cfg)
+    finally:
+        server.shutdown()
+        cfg.Routers.TopicRouting.PORTS = [1234, 1235]
+    assert [r["topic"] for r in routed] == ["math", "geography"]
+    assert all(r["topic_source"] == "llm" and r["routing_tokens"] == 2 for r in routed)

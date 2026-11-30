@@ -7,6 +7,10 @@ Unchanged from the submission:
 - questions grouped by subject label, prompted with that subject's router
   config, batched through a DataLoader, greedy decoding with seed 777.
 
+Added after the competition (config ``ROUTING_MODE="llm"``, ``USE_PYTHON_CODE=True``):
+- model-based topic routing (``routing.classify_question_topic``);
+- the Python math tool (``math_tool.solve_with_code``), with fallback to normal generation.
+
 Fixed:
 - answers carry ``num_output_tokens`` (``len(output.token_ids)``) and the
   routing label (``topic`` / ``topic_source="label"``);
@@ -94,7 +98,13 @@ def warmup(config: ExperimentConfig, llm, samples: int = 3) -> None:
 
 
 def vllm_call(model, questions: List[Dict], config: ExperimentConfig) -> List[Dict]:
+    """Questions must already carry ``topic`` (see routing). Math questions try the
+    Python tool first when ``USE_PYTHON_CODE`` is on and execution is allowed."""
+    from fastllm.pipelines.round2_vllm.math_tool import solve_with_code
+    from fastllm.tools.python_exec import code_execution_allowed
+
     original_order = {q["questionID"]: idx for idx, q in enumerate(questions)}
+    meta = {q["questionID"]: q for q in questions}
 
     by_subject: dict = {}
     for q in questions:
@@ -102,15 +112,36 @@ def vllm_call(model, questions: List[Dict], config: ExperimentConfig) -> List[Di
         by_subject.setdefault(subject, []).append(q)
 
     tokenizer = model.get_tokenizer()
-    results = []
+    results, extras = [], {}
     for subject, subject_questions in by_subject.items():
         router_config = ExperimentConfig.get_topic_router_config(subject)
-        for batch in get_dataloader(subject_questions, tokenizer, config, subject=subject):
+        remaining = subject_questions
+        if subject in ("math", "algebra") and getattr(router_config, "USE_PYTHON_CODE", False):
+            if code_execution_allowed():
+                solved, remaining, extras_math = solve_with_code(model, subject_questions, router_config, config,
+                                                                 sampling_params)
+                extras.update(extras_math)
+                for r in solved:
+                    r.update(topic=subject, num_output_tokens=r.pop("code_tokens"))
+                results.extend(solved)
+                print(f"Python tool solved {len(solved)}/{len(subject_questions)} {subject} questions", flush=True)
+            else:
+                print("Note: USE_PYTHON_CODE is on but code execution is disabled "
+                      "(set FASTLLM_ALLOW_CODE_EXECUTION=1); using direct generation for math.", flush=True)
+        if not remaining:
+            continue
+        for batch in get_dataloader(remaining, tokenizer, config, subject=subject):
             ids = batch["questionID"]
             if hasattr(ids, "tolist"):
                 ids = ids.tolist()
             for qid, (text, n_tokens) in zip(ids, run_batch(model, batch["prompt_template"], router_config)):
+                extra = dict(extras.get(qid, {}))
+                n_tokens += extra.pop("code_tokens", 0)
                 results.append({"questionID": qid, "answer": text, "num_output_tokens": n_tokens,
-                                "topic": subject, "topic_source": "label"})
+                                "topic": subject, **extra})
 
+    for r in results:
+        q = meta.get(r["questionID"], {})
+        r["topic_source"] = q.get("topic_source", "label")
+        r["num_output_tokens"] = r.get("num_output_tokens", 0) + int(q.get("routing_tokens") or 0)
     return sorted(results, key=lambda x: original_order.get(x["questionID"], len(original_order)))

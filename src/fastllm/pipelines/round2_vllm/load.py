@@ -57,9 +57,14 @@ class MyModel:
             warmup(self.config, self.llm, samples=self.config.WARMUP_SAMPLES)
 
     def __call__(self, questions: list[dict]) -> list[dict]:
+        from fastllm.pipelines.round2_vllm import routing
         from fastllm.pipelines.round2_vllm.vllm_setup import vllm_call
 
         print(f"Received {len(questions)} questions for inference.", flush=True)
+        if getattr(self.config, "ROUTING_MODE", "label") == "llm":
+            questions = routing.classify_question_topic(self.llm, questions, self.config)
+        else:
+            questions = routing.route_by_label(questions)
         results = vllm_call(model=self.llm, questions=questions, config=self.config)
         for r in results:
             r["answer"] = str(r["answer"])

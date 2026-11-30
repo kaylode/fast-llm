@@ -81,9 +81,22 @@ Removed after the snapshot (still available in `b9ec002`, the tags and the old b
 | 14 | `load_science_questions` defined twice; the first read a non-existent column | Dead code | First copy removed | lint |
 | 15 | Fixed 25 s sleeps waiting for llamafile servers | Slow, and no failure detection | Polls `/health`, fails fast if a server exits | — |
 
+## Post-competition changes (on by default)
+
+| Change | Round 1 | Round 2 | Reproduce the scored run |
+|---|---|---|---|
+| Model-based topic routing: the model classifies each question from its text; gold labels are ignored, and routing accuracy is reported | `ROUTING_MODE="llm"` (Llamafile, one request per question) | `ROUTING_MODE="llm"` (one batched vLLM call, constrained to the topic names where vLLM supports it) | `ROUTING_MODE="label"` |
+| Python math tool | already on in the submission | `USE_PYTHON_CODE=True`: batched code generation, run, fall back to the math prompt on failure. Prompt asks for `print()` (the submitted wording said "returning"); `MAX_NEW_TOKENS_PYTHON=384` | `USE_PYTHON_CODE=False` |
+
+Tokens generated for routing and code count towards each answer's
+`num_output_tokens`. Code still only runs with `--allow-code-exec` /
+`FASTLLM_ALLOW_CODE_EXECUTION=1`; without it, math uses direct generation.
+For routing accuracy, `algebra` counts as `math`, and `science`/`other` as `general`
+(they share a prompt).
+
 ## Behaviour intentionally kept
 
-Prompts, model choices, quantisation types, llamafile flags, vLLM engine settings,
+Apart from the changes above: prompts, model choices, quantisation types, llamafile flags, vLLM engine settings,
 ports, worker counts, sorting and truncation (`MAX_QUESTION_TOKENS` counts
 whitespace-separated words) are as submitted. That way the historical results can
 be reproduced before anything is tuned.

@@ -29,7 +29,7 @@ round1:
 	uv run --extra llamafile fastllm benchmark --pipeline round1-llamafile --data $(DATA) --judge $(JUDGE) --allow-code-exec
 
 round2:
-	uv run --extra vllm fastllm benchmark --pipeline round2-vllm --data $(DATA) --judge $(JUDGE)
+	uv run --extra vllm fastllm benchmark --pipeline round2-vllm --data $(DATA) --judge $(JUDGE) --allow-code-exec
 
 hf-baseline:
 	uv run --extra hf fastllm benchmark --pipeline hf-baseline --data $(DATA) --judge $(JUDGE)

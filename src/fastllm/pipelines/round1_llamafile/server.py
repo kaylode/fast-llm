@@ -108,7 +108,7 @@ def run_prompt(port: int, router_config, prompt: dict, model_name: str, max_ques
     if prompt.get("topic_source"):
         answer["topic_source"] = prompt["topic_source"]
     max_new_tokens = router_config.MAX_NEW_TOKENS
-    output_tokens = 0
+    output_tokens = int(prompt.get("routing_tokens") or 0)
     try:
         output_text = None
         if topic in ("math", "algebra") and getattr(router_config, "USE_PYTHON_CODE", False):

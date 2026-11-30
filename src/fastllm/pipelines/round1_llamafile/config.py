@@ -2,6 +2,7 @@
 
 Model, prompt, port and server settings are the scored values. Paths now come
 from ``fastllm.paths`` (env-overridable) and are no longer hard-coded.
+Post-competition change: ROUTING_MODE="llm" (submitted: "label").
 """
 import inspect
 import json
@@ -62,9 +63,10 @@ class ExperimentConfig:
     # Routing Configuration
     # Questions longer than MAX_QUESTION_TOKENS whitespace-separated words are truncated.
     TOPIC_ROUTING = True
-    # "label": route on the question's own `subject`/`topic` field (what the submission did).
     # "llm":   classify the topic with the model first (routing.classify_question_topic).
-    ROUTING_MODE = "label"
+    # "label": route on the question's own `subject`/`topic` field (what the submission did).
+    # Submitted value: "label".
+    ROUTING_MODE = "llm"
 
     # Number of math questions sent through the server as a smoke test after start-up (0 to skip).
     WARMUP_SAMPLES = 10

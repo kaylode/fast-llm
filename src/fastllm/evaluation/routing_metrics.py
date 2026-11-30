@@ -15,8 +15,10 @@ from __future__ import annotations
 from collections import Counter, defaultdict
 from typing import Iterable, Optional
 
-# Topics treated as the same route (the math prompt handles algebra).
-TOPIC_ALIASES = {"algebra": "math", "mathematics": "math", "geo": "geography", "other": "general"}
+# Topics that share a route: the math prompt handles algebra; everything outside
+# math/geography/history/chinese (e.g. "science") uses the default prompt.
+TOPIC_ALIASES = {"algebra": "math", "mathematics": "math", "geo": "geography", "other": "general",
+                 "science": "general"}
 
 
 def normalize_topic(topic: Optional[str]) -> Optional[str]:
