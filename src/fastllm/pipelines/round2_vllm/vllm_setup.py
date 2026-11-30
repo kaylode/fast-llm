@@ -36,8 +36,14 @@ def initialize_llm(model_path, tokenizer_path):
     print(f"Initializing vLLM with model: {model_path} and tokenizer: {tokenizer_path}")
     if "gemma" in model_path.lower():
         raise NotImplementedError("Gemma models are not supported in this setup (fp8 KV cache).")
+    extra = {}
+    if os.path.exists(os.path.join(tokenizer_path, "config.json")):
+        # Read the model config from the exported HF checkpoint instead of parsing it out of
+        # the GGUF: transformers < 4.53 cannot parse Qwen3 GGUF configs (vLLM 0.8.5 needs 4.51).
+        extra["hf_config_path"] = tokenizer_path
     return vllm.LLM(
         model_path,
+        **extra,
         gpu_memory_utilization=0.9,
         tokenizer=tokenizer_path,
         dtype="half",
@@ -45,7 +51,8 @@ def initialize_llm(model_path, tokenizer_path):
         max_model_len=8192,
         max_num_seqs=8,
         enforce_eager=True,
-        kv_cache_dtype="fp8",
+        # Submitted: "fp8" (E4M3). Ampere GPUs such as the A100 lack E4M3 and need "fp8_e5m2".
+        kv_cache_dtype=os.environ.get("FASTLLM_KV_CACHE_DTYPE", "fp8"),
         enable_chunked_prefill=True,
         max_num_batched_tokens=8192,
     )

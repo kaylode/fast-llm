@@ -28,8 +28,8 @@ import torch
 if TYPE_CHECKING:
     from torch import Tensor
 
-# fastllm: use the pinned PyPI `gguf` package (0.17.1) instead of a vendored gguf-py.
-import gguf
+# fastllm: the vendored gguf-py (newer than PyPI gguf 0.17.1), under its own package name.
+from fastllm.pipelines.common import gguf_vendored as gguf
 
 try:
     from mistral_common.tokens.tokenizers.base import TokenizerVersion # pyright: ignore[reportMissingImports]

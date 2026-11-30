@@ -42,9 +42,12 @@ def build_chat_prompts(tokenizer, system_prompt: str, user_template: str, questi
         user = user_template.format(question=q["question"])
         if no_think:
             user = "/no_think " + user
+        # enable_thinking=False puts Qwen3's empty <think></think> block in the prompt. Without it
+        # the reply starts with that block, which constrained choice decoding forbids, and the
+        # classifier collapsed to one label (99/100 "chinese" on the dev set). Other templates ignore it.
         prompts.append(tokenizer.apply_chat_template(
             [{"role": "system", "content": system_prompt}, {"role": "user", "content": user}],
-            tokenize=False, add_generation_prompt=True,
+            tokenize=False, add_generation_prompt=True, enable_thinking=False,
         ))
     return prompts
 

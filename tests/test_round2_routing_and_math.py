@@ -13,7 +13,7 @@ from fastllm.pipelines.round2_vllm.load import MyModel  # noqa: E402
 
 
 class FakeTokenizer:
-    def apply_chat_template(self, messages, tokenize=False, add_generation_prompt=True):
+    def apply_chat_template(self, messages, tokenize=False, add_generation_prompt=True, **kwargs):
         return f"[SYS]{messages[0]['content']}[USER]{messages[1]['content']}"
 
 
