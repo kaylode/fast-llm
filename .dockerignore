@@ -2,7 +2,7 @@
 .env
 **/.env
 .git
-.venv
+.venv*
 **/__pycache__
 results/
 logs/

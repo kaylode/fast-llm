@@ -33,3 +33,11 @@ make serve
 
 If you want a separate .env for docker under .env, I can add a small sync or detection step—right now we intentionally reuse .env to keep config in one place.
 
+### Version
+
+The judge server image and the `fastllm[judge]` client are both pinned to SGLang
+**0.5.10.post1** (`sglang < 0.5.10` has published security advisories). Newer SGLang images
+need a recent NVIDIA driver. On hosts limited to CUDA 12.4/12.5 drivers, the previous image
+`lmsysorg/sglang:v0.4.7.post1-cu124` still runs the judge (set `IMAGE=` in `.env`), but it
+carries those advisories, so keep it on a trusted network only.
+

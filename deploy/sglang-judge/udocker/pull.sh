@@ -16,7 +16,7 @@ else
 fi
 
 # Defaults/fallbacks (should match .env defaults)
-: "${IMAGE:=lmsysorg/sglang:v0.4.7.post1-cu124}"
+: "${IMAGE:=lmsysorg/sglang:v0.5.10.post1}"
 : "${CONTAINER_NAME:=gemma3-deploy}"
 
 # Debug: show what values are being used

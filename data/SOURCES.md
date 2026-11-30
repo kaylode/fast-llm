@@ -8,7 +8,6 @@ unlicensed or competition-only material, and the team-built sets mix them togeth
 
 | Path | What it is | Origin | Licence | Publishable? |
 |---|---|---|---|---|
-| `sample/sample_questions.xlsx` | Competition sample questions | Huawei (organiser) | competition terms | **No** (organiser's material) |
 | `sample/sample_data.csv` | 29 multiple-choice science questions | Kaggle *LLM Science Exam* | Kaggle competition rules | **No** |
 | `llm-science/*.csv` | Kaggle *LLM Science Exam* | Kaggle competition | Kaggle competition rules | **No** |
 | `sat_history/sat_world_and_us_history.csv` | SAT history Q&A | Kaggle `trainingdatapro/sat-history-questions-and-answers` | CC BY-NC-ND 4.0 | **No derivatives**; verbatim non-commercial redistribution only, with attribution |

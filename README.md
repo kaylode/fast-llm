@@ -54,8 +54,13 @@ uv sync --extra dev                 # core: evaluation, data, CLI, tests
 uv sync --extra dev --extra hf      # + HF baseline
 uv sync --extra dev --extra llamafile && make llamafile   # + round 1 (CPU)
 uv sync --extra dev --extra vllm    && make llamafile     # + round 2 (GPU; llamafile-quantize builds the GGUF)
-uv sync --extra dev --extra judge   # + SGLang judge client (cannot be combined with vllm)
+uv sync --extra dev --extra judge   # + SGLang judge client
 ```
+
+The `vllm` extra is pinned to the stack tested end to end (vLLM 0.8.5.post1, torch 2.6,
+transformers 4.51.3; NVIDIA driver ≥ 550). It installs on its own: it cannot be combined
+with `hf`, `llamafile` or `judge`. Use a separate environment, e.g.
+`UV_PROJECT_ENVIRONMENT=.venv-vllm uv sync --extra vllm`.
 
 PyTorch's default wheel targets the newest CUDA. If `torch.cuda.is_available()` is
 false on an older driver, install a matching build (for example from
@@ -163,5 +168,5 @@ make test    # pytest
 make lint    # ruff
 ```
 
-See [COMPETITION.md](COMPETITION.md) for the original brief and
+See [TASK.md](TASK.md) for the task and
 [PROVENANCE.md](PROVENANCE.md) for where every file came from and what was fixed.

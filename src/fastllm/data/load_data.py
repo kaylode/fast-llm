@@ -50,14 +50,6 @@ def load_questions(name:str, num_samples: int = None):
             {'org_questionID': 1, 'question': 'What is the capital of France?'},
             {'org_questionID': 2, 'question': 'Who wrote "1984"?'}
         ]
-    elif name == 'sample':
-        file = pd.read_excel(_data("data/sample/sample_questions.xlsx"))
-        file['dataset_name'] = 'sample'
-        file = file.rename(columns={'questionID': 'org_questionID'})
-        file = file[['dataset_name', 'org_questionID', 'question', 'answer']]
-        file = file.to_json(orient='records')
-        questions = json.loads(file)
-
     elif name == 'llm-science':
         file = pd.read_csv(_data("data/llm-science/train.csv"))
 
@@ -158,13 +150,13 @@ def load_questions(name:str, num_samples: int = None):
             })
     elif name == 'benchmark':
         questions = []
-        for subset in ['sample', 'simpleqa', 'tiny_qa_benchmark', 'sat_history', 'mmlu', 'world_history_1500', 'geography100000']:
+        for subset in ['simpleqa', 'tiny_qa_benchmark', 'sat_history', 'mmlu', 'world_history_1500', 'geography100000']:
             questions.extend(load_questions(subset,
                                             num_samples=num_samples))
 
     elif name == 'all':
         questions = []
-        for subset in tqdm(['simpleqa', 'sample', 'squad', 'llm-science', 'georag_qa', 'pop-qa', 'general-knowledge','tiny_qa_benchmark',
+        for subset in tqdm(['simpleqa', 'squad', 'llm-science', 'georag_qa', 'pop-qa', 'general-knowledge','tiny_qa_benchmark',
                             'sat_history', 'mmlu', 'world_history_1500', 'geography100000',
                             # 'chinese_sample',
                             'chinese_CMRC']):

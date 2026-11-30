@@ -1,0 +1,63 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: lint + tests (Python 3.12)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: astral-sh/setup-uv@v6
+        with:
+          version: "0.9.18"
+          python-version: "3.12"
+          enable-cache: true
+
+      - name: Lockfile is up to date
+        run: uv lock --check
+
+      - name: Install (core + dev; inference backends are optional extras)
+        run: uv sync --frozen --extra dev
+
+      - name: Lint
+        run: uv run --frozen ruff check src tests scripts
+
+      - name: Shell scripts parse
+        run: for f in scripts/*.sh; do bash -n "$f"; done
+
+      - name: Tests
+        run: uv run --frozen pytest
+
+  test-torch:
+    name: tests incl. torch-dependent ones (CPU torch)
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: astral-sh/setup-uv@v6
+        with:
+          version: "0.9.18"
+          python-version: "3.12"
+          enable-cache: true
+
+      - name: Install core + dev, then CPU-only torch (the locked CUDA wheels are ~3 GB)
+        run: |
+          uv sync --frozen --extra dev
+          uv pip install torch==2.14.0 --index-url https://download.pytorch.org/whl/cpu
+
+      - name: Tests (none skipped)
+        run: uv run --no-sync pytest -rs

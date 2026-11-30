@@ -1,1 +1,1 @@
-sglang[openai]==0.4.7
+sglang[openai]==0.5.10.post1

@@ -1,6 +1,27 @@
 # Pre-release audit — 2026-11-30
 
-**Verdict: not ready to go public yet.** The code is in good shape (tests, no secrets,
+> **Status update (2026-11-30, later):** this is a personal practice repository (the
+> hackathon ended long ago), so the public-release items B1, B2, B5 and B6 were waived by
+> the maintainer and the data stays in the repo for reproducible tests. Fixed since the
+> audit: **B3** (organiser material removed; `TASK.md` is our own summary), **S1** (SGLang
+> 0.5.10.post1, client and server image), **S2** (setuptools 84.2.1), **S3** (`vllm` extra
+> pinned to the tested stack), **S5** (CI). Still open: B4 (retrieval-code attribution),
+> S4 (rotate the HF token), S7 (gitleaks).
+>
+> **Dependency advisories after these changes** (`pip-audit` on the locked versions):
+>
+> | Environment | Result |
+> |---|---|
+> | core, `llamafile`, `hf` | no known vulnerabilities |
+> | `judge` | sglang 0.5.10.post1: 5 advisories, **no fix published**; its pinned torch 2.9.1 / transformers 5.3.0 have fixes only in SGLang ≥ 0.5.11, which ships glibc ≥ 2.34 wheels only (not installable on the Debian 11 test host) |
+> | `vllm` | the pinned, tested stack (vLLM 0.8.5.post1, torch 2.6.0, transformers 4.51.3) carries many advisories (vLLM: 72, fixed from 0.10–0.11; torch 23; transformers 19). Newer vLLM needs an NVIDIA driver newer than the test host's (CUDA 12.5) |
+>
+> Accepted for this practice repo: round 2 uses vLLM's **offline** engine (no network API
+> server) on our own model and data. To lift it, move to a host with a current driver, set
+> `vllm` to ≥ 0.11.1 (its V1 engine also supports fp8 KV caches) and re-run the round-2
+> experiment.
+
+**Verdict (original): not ready to go public yet.** The code is in good shape (tests, no secrets,
 safe defaults). Six blockers remain, all about licensing, third-party material,
 history and consent rather than code. Most need a decision from the team, not engineering.
 
