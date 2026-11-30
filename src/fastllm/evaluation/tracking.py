@@ -86,6 +86,19 @@ def _package_versions() -> dict:
 
 def _hardware() -> dict:
     info: dict = {"cpu_count": os.cpu_count(), "machine": platform.machine(), "processor": platform.processor()}
+    try:  # CPUs this process may actually use (affinity / cgroup-pinned), not the host total
+        info["usable_cpus"] = len(os.sched_getaffinity(0))
+    except (AttributeError, OSError):
+        info["usable_cpus"] = os.cpu_count()
+    try:
+        with open("/proc/cpuinfo") as f:
+            info["cpu_model"] = next((ln.split(":", 1)[1].strip() for ln in f if ln.startswith("model name")), None)
+    except OSError:
+        pass
+    try:  # shared machines: other load affects timings
+        info["load_average"] = [round(x, 2) for x in os.getloadavg()]
+    except OSError:
+        pass
     try:
         info["memory_gb"] = round(os.sysconf("SC_PAGE_SIZE") * os.sysconf("SC_PHYS_PAGES") / 1024**3, 1)
     except (ValueError, OSError, AttributeError):

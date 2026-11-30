@@ -60,3 +60,18 @@ def test_extract_and_run_code_block(allow):
 
 def test_unterminated_code_block_is_still_extracted():
     assert AnswerExtractor.extract_python_code("```python\nprint(1)") == ["print(1)"]
+
+
+def test_cpu_limit_kill_is_reported(allow):
+    # A pure-CPU loop on an idle core can hit RLIMIT_CPU before the wall clock fires.
+    repl = PythonREPL(timeout=1)
+    repl.timeout = 60  # wall clock far away...
+    from fastllm.tools import python_exec
+
+    original = python_exec._limits
+    python_exec._limits = lambda cpu, mem, fsz: original(1, mem, fsz)  # ...CPU limit 1 s
+    try:
+        ok, out = repl("while True: pass")
+    finally:
+        python_exec._limits = original
+    assert not ok and "timed out" in out

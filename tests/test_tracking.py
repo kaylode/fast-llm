@@ -25,3 +25,10 @@ def test_run_dirs_never_overwrite(tmp_path):
     a = make_run_dir(tmp_path, "same name")
     b = make_run_dir(tmp_path, "same name")
     assert a != b and a.name == "same-name" and b.name == "same-name_1"
+
+
+def test_environment_records_usable_cpus_and_load():
+    from fastllm.evaluation.tracking import environment_snapshot
+
+    hw = environment_snapshot()["hardware"]
+    assert hw["usable_cpus"] >= 1 and "load_average" in hw

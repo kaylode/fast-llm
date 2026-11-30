@@ -80,6 +80,10 @@ def resolve_gguf(model_dict: dict) -> str:
     if expected.exists():
         print(f"Found existing GGUF file {expected}, skipping conversion.")
         return str(expected)
+    f32 = export_dir() / stem / f"{stem}.gguf"
+    if f32.exists():
+        print(f"Found f32 GGUF {f32}; quantising to {quant}.")
+        return quantize_model(str(f32), quant)
     print(f"No GGUF file found for `{model_name}`; exporting from the HF cache ({model_cache_dir() or 'default'}) ...")
     gguf_file = prep_model(model_name=model_name, cache_dir=model_cache_dir(), hf_saved_dir=export_dir())
     return quantize_model(gguf_file, quant)

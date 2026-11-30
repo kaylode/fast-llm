@@ -13,11 +13,11 @@ It contains:
   - `round2-vllm`: the same approach on vLLM (GPU), using Qwen3-4B Q4_K_M with an
     fp8 KV cache and prefix caching.
 
-  Both now **route questions with the model** (it classifies each question's topic
-  before answering), and both use the **Python math tool**. These are post-competition
-  changes: the submissions routed on the dataset's labels, and round 2 had no
-  code tool. Set `ROUTING_MODE="label"` / `USE_PYTHON_CODE=False` in a pipeline's
-  `config.py` to reproduce the scored runs. See [PROVENANCE.md](PROVENANCE.md).
+  Both run **as submitted by default**. Two post-competition features are opt-in:
+  **model-based routing** (`FASTLLM_ROUTING_MODE=llm`: the model classifies each
+  question's topic before answering) and, for round 2, the **Python math tool**
+  (`FASTLLM_USE_PYTHON_CODE=1`). See [PROVENANCE.md](PROVENANCE.md) and
+  [docs/experiments](docs/experiments).
 - **A Hugging Face Transformers baseline** (`hf-baseline`), with options for
   quantisation, attention type, static KV cache, speculative decoding,
   `torch.compile` and retrieval.
@@ -27,9 +27,22 @@ It contains:
 - **The question sets** used during the competition (`data/`, see
   [`data/SOURCES.md`](data/SOURCES.md) for licensing status).
 
-> Status: the code has been restructured and the evaluation bugs found in review are
-> fixed (see [PROVENANCE.md](PROVENANCE.md)). The competition-era results have **not
-> been re-measured yet** with the corrected token accounting.
+## Results (re-measured 2026-11-30; competition-era figures are superseded)
+
+**Round 1 vs. HF Transformers baseline, CPU, Qwen3-4B, 100 dev questions**
+(8 usable CPUs on a shared Xeon host; [details](docs/experiments/2026-11-30-round1-cpu-remeasure.md)):
+
+| | HF baseline | Round 1 (Llamafile) |
+|---|---|---|
+| Inference time | 3,421 s | **2,100 s (−39%)** |
+| Output tokens/s | 0.63 | **8.6 (13.5×)** |
+| Judged accuracy | 0.42 | **0.61** |
+
+**Round 2 (vLLM, A100):** 100 questions in 47 s at 170 output tokens/s, judged accuracy
+0.57. Model routing + the Python math tool gave 0.56 in 128 s, so both stay opt-in
+([details](docs/experiments/2026-11-30-round2-routing-and-code-tool.md)).
+
+Re-run with `make measure-round1`. Numbers vary with hardware and load.
 
 ## Install
 
@@ -52,12 +65,18 @@ false on an older driver, install a matching build (for example from
 ```bash
 uv run fastllm pipelines
 
-# Round 1 on the default dev set; rule-based scoring (exact match + math grading).
-# Reports routing accuracy too, since the model now routes.
+# Round 1 as submitted, on the default dev set; rule-based scoring (exact match + math grading)
 uv run fastllm benchmark --pipeline round1-llamafile --allow-code-exec
 
-# Round 2, judged by the SGLang server (start it first: make judge-server)
-uv run fastllm benchmark --pipeline round2-vllm --allow-code-exec --judge sglang
+# Round 2 as submitted, judged by the SGLang server (start it first: make judge-server)
+uv run fastllm benchmark --pipeline round2-vllm --judge sglang
+
+# Round 2 with model routing and the Python math tool
+FASTLLM_ROUTING_MODE=llm FASTLLM_USE_PYTHON_CODE=1 \
+    uv run fastllm benchmark --pipeline round2-vllm --allow-code-exec
+
+# Re-measure round 1 against the HF baseline on CPU (see the script header for options)
+make measure-round1
 
 # HF baseline on 50 questions from another set
 MODEL_NAME=Qwen/Qwen3-0.6B USE_GPU=1 uv run fastllm benchmark --pipeline hf-baseline \

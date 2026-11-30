@@ -51,3 +51,33 @@ def ape_command(tool: str, *args) -> list[str]:
     """
     path = shutil.which(tool) or tool
     return ["sh", path, *map(str, args)]
+
+
+def llamafile_convert(gguf_file) -> "os.PathLike":
+    """Embed a GGUF into a self-contained ``<name>.llamafile`` next to it.
+
+    Same steps as the release's ``llamafile-convert`` script (copy the golden
+    ``llamafile`` binary, add a ``.args`` file, ``zipalign -j0``). It is done here
+    because that script runs ``zipalign`` directly, which fails on hosts that
+    cannot exec APE binaries (see ``ape_command``).
+    """
+    import subprocess
+    from pathlib import Path
+
+    gguf = Path(gguf_file)
+    out = gguf.with_suffix(".llamafile")
+    golden = shutil.which("llamafile")
+    if golden is None:
+        raise LlamafileNotFound("llamafile binary not found; run scripts/download_llamafile.sh")
+    shutil.copyfile(golden, out)
+    args = gguf.parent / ".args"
+    args.write_text(f"-m\n{gguf.name}\n...\n")
+    try:
+        subprocess.run(ape_command("zipalign", "-j0", out.name, gguf.name, ".args"), check=True, cwd=gguf.parent)
+    except BaseException:
+        out.unlink(missing_ok=True)
+        raise
+    finally:
+        args.unlink(missing_ok=True)
+    out.chmod(0o755)
+    return out

@@ -33,7 +33,7 @@ from tqdm import tqdm
 from fastllm.paths import data_dir, log_dir
 from fastllm.pipelines.common.gguf_export import resolve_gguf
 from fastllm.pipelines.common.llamacpp_client import chat_completion
-from fastllm.pipelines.common.llamafile_bin import ape_command, ensure_llamafile_on_path
+from fastllm.pipelines.common.llamafile_bin import ape_command, ensure_llamafile_on_path, llamafile_convert
 from fastllm.pipelines.round1_llamafile.config import ExperimentConfig, get_topic_router_config
 from fastllm.pipelines.round1_llamafile.math_tool import solve_math_question_using_code
 from fastllm.tools.python_exec import code_execution_allowed
@@ -75,7 +75,7 @@ def llamafile_setup(config: ExperimentConfig):
             print(f"Found existing LlamaFile executable {executable}, skipping conversion.")
         else:
             print(f"Converting GGUF model {gguf} to LlamaFile executable ...")
-            subprocess.run(ape_command("llamafile-convert", gguf), check=True, cwd=gguf.parent)
+            llamafile_convert(gguf)
         executable.chmod(0o755)
         model_dict["LLAMAFILE"] = str(executable)
 

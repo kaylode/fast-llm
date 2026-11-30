@@ -46,7 +46,10 @@ def model(monkeypatch):
     monkeypatch.setattr(routing, "_sampling_params", lambda max_tokens: None)
     m = MyModel.__new__(MyModel)  # skip engine start-up
     m.config, m.llm = loadConfig(), FakeLLM()
-    m.config.Routers.N_WORKERS = 0  # no DataLoader worker processes in tests
+    # Both features are opt-in; these tests exercise them.
+    monkeypatch.setattr(m.config, "ROUTING_MODE", "llm")
+    monkeypatch.setattr(m.config.Routers.Math, "USE_PYTHON_CODE", True)
+    monkeypatch.setattr(m.config.Routers, "N_WORKERS", 0)  # no DataLoader worker processes in tests
     return m
 
 
@@ -87,11 +90,13 @@ def test_math_tool_needs_opt_in(model, monkeypatch):
     assert not any("Python code" in p for call in model.llm.calls for p in call)
 
 
-def test_label_mode_reproduces_submission(model):
-    model.config.ROUTING_MODE = "label"
-    try:
-        answers = model([dict(q) for q in QUESTIONS])
-    finally:
-        model.config.ROUTING_MODE = "llm"
+def test_defaults_are_the_submitted_settings():
+    cfg = loadConfig()
+    assert cfg.ROUTING_MODE == "label" and cfg.Routers.Math.USE_PYTHON_CODE is False
+
+
+def test_label_mode_reproduces_submission(model, monkeypatch):
+    monkeypatch.setattr(model.config, "ROUTING_MODE", "label")
+    answers = model([dict(q) for q in QUESTIONS])
     assert [a["topic"] for a in answers] == ["history", "algebra", "history", "geography"]
     assert all(a["topic_source"] == "label" for a in answers)

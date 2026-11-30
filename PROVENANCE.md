@@ -93,12 +93,20 @@ Removed after the snapshot (still available in `b9ec002`, the tags and the old b
 | 14 | `load_science_questions` defined twice; the first read a non-existent column | Dead code | First copy removed | lint |
 | 15 | Fixed 25 s sleeps waiting for llamafile servers | Slow, and no failure detection | Polls `/health`, fails fast if a server exits | — |
 
-## Post-competition changes (on by default)
+## Post-competition features (opt-in; defaults are the submitted settings)
 
-| Change | Round 1 | Round 2 | Reproduce the scored run |
+| Feature | Round 1 | Round 2 | Enable |
 |---|---|---|---|
-| Model-based topic routing: the model classifies each question from its text; gold labels are ignored, and routing accuracy is reported | `ROUTING_MODE="llm"` (Llamafile, one request per question) | `ROUTING_MODE="llm"` (one batched vLLM call, constrained to the topic names where vLLM supports it) | `ROUTING_MODE="label"` |
-| Python math tool | already on in the submission | `USE_PYTHON_CODE=True`: batched code generation, run, fall back to the math prompt on failure. Prompt asks for `print()` (the submitted wording said "returning"); `MAX_NEW_TOKENS_PYTHON=384` | `USE_PYTHON_CODE=False` |
+| Model-based topic routing: the model classifies each question from its text; gold labels are ignored, and routing accuracy is reported | `ROUTING_MODE="llm"` (Llamafile, one request per question) | `ROUTING_MODE="llm"` (one batched vLLM call, constrained to the topic names where vLLM supports it) | `FASTLLM_ROUTING_MODE=llm` |
+| Python math tool | on, as submitted | batched code generation, run, fall back to the math prompt on failure. Prompt asks for `print()` (the submitted wording said "returning"); `MAX_NEW_TOKENS_PYTHON=384` | `FASTLLM_USE_PYTHON_CODE=1` |
+
+Measured effect on round 2: no accuracy gain and 2.7× the inference time
+(`docs/experiments/2026-11-30-round2-routing-and-code-tool.md`).
+
+Machine-dependent settings can be overridden without editing code (values are recorded
+in each run's `config.json`): `FASTLLM_LLAMAFILE_FLAGS` (round-1 server flags, e.g. thread
+counts), `FASTLLM_REQUEST_TIMEOUT` (submitted 120 s), `FASTLLM_WARMUP_SAMPLES`,
+`FASTLLM_KV_CACHE_DTYPE` (round 2; `fp8_e5m2` on Ampere).
 
 Tokens generated for routing and code count towards each answer's
 `num_output_tokens`. Code still only runs with `--allow-code-exec` /

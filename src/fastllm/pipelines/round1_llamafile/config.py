@@ -2,7 +2,8 @@
 
 Model, prompt, port and server settings are the scored values. Paths now come
 from ``fastllm.paths`` (env-overridable) and are no longer hard-coded.
-Post-competition change: ROUTING_MODE="llm" (submitted: "label").
+Defaults are the submitted settings. Model-based routing is available as an option
+(ROUTING_MODE="llm" / FASTLLM_ROUTING_MODE=llm).
 """
 import inspect
 import json
@@ -15,8 +16,9 @@ class ExperimentConfig:
     PIPELINE = "round1-llamafile"
 
     # Timeout configuration   # seconds
-    COMPLETION_REQUEST_TIMEOUT = 120
-    PROCESS_REQUEST_TIMEOUT = 120
+    # Submitted: 120 s. Slower machines need more (FASTLLM_REQUEST_TIMEOUT), or requests fail.
+    COMPLETION_REQUEST_TIMEOUT = int(os.environ.get("FASTLLM_REQUEST_TIMEOUT", "120"))
+    PROCESS_REQUEST_TIMEOUT = int(os.environ.get("FASTLLM_REQUEST_TIMEOUT", "120"))
 
     # Benchmark Configuration
     # Available datasets:
@@ -54,10 +56,15 @@ class ExperimentConfig:
         # },
         {
             "MODEL_NAME": "Qwen/Qwen3-4B",
-            "LLAMAFILE_FLAGS": "--server --nobrowser --parallel 3 --threads-batch 16 --threads 16 --host localhost --temp 1.0 -to 1800 -cb -c 8096 -b 2048 --verbose --flash-attn --mlock -ngl 999 --gpu auto", # -ngl 9999 --gpu auto
+            # Submitted flags (16-core competition machine). FASTLLM_LLAMAFILE_FLAGS replaces them,
+            # e.g. to match --threads to a smaller machine or to force CPU with --gpu disable.
+            "LLAMAFILE_FLAGS": os.environ.get(
+                "FASTLLM_LLAMAFILE_FLAGS",
+                "--server --nobrowser --parallel 3 --threads-batch 16 --threads 16 --host localhost --temp 1.0 -to 1800 -cb -c 8096 -b 2048 --verbose --flash-attn --mlock -ngl 999 --gpu auto",
+            ),
             "PORTS": [1234, 1235],
-            "GGUF_FILE": '0', #"/app/src/inferencePipeline/gemma-3-270m-it.F16.gguf",
-            "GGUF_Q": 'Q5_K_M' #'Q4_K_M',
+            "GGUF_FILE": '0',
+            "GGUF_Q": 'Q5_K_M',
         }
     ]
 
@@ -66,11 +73,10 @@ class ExperimentConfig:
     TOPIC_ROUTING = True
     # "llm":   classify the topic with the model first (routing.classify_question_topic).
     # "label": route on the question's own `subject`/`topic` field (what the submission did).
-    # Submitted value: "label".
-    ROUTING_MODE = os.environ.get("FASTLLM_ROUTING_MODE", "llm")
+    ROUTING_MODE = os.environ.get("FASTLLM_ROUTING_MODE", "label")
 
     # Number of math questions sent through the server as a smoke test after start-up (0 to skip).
-    WARMUP_SAMPLES = 10
+    WARMUP_SAMPLES = int(os.environ.get("FASTLLM_WARMUP_SAMPLES", "10"))
 
     class Routers:
         # Number of workers for concurrent requests

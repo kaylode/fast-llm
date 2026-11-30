@@ -79,7 +79,8 @@ def _limits(cpu_seconds: int, memory_bytes: int, max_file_bytes: int):
         import resource
 
         os.setsid()
-        resource.setrlimit(resource.RLIMIT_CPU, (cpu_seconds, cpu_seconds))
+        # soft < hard so the kernel sends SIGXCPU (reported as a timeout) before SIGKILL
+        resource.setrlimit(resource.RLIMIT_CPU, (cpu_seconds, cpu_seconds + 1))
         resource.setrlimit(resource.RLIMIT_AS, (memory_bytes, memory_bytes))
         resource.setrlimit(resource.RLIMIT_FSIZE, (max_file_bytes, max_file_bytes))
         resource.setrlimit(resource.RLIMIT_NOFILE, (64, 64))
@@ -110,7 +111,8 @@ class PythonREPL:
                 [sys.executable, "-I", script],
                 cwd=workdir, env=env, stdin=subprocess.DEVNULL,
                 stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
-                preexec_fn=_limits(self.timeout, self.memory_bytes, self.max_file_bytes),
+                # CPU limit gets 1 s of slack so the wall-clock timeout normally fires first.
+                preexec_fn=_limits(self.timeout + 1, self.memory_bytes, self.max_file_bytes),
             )
             try:
                 stdout, stderr = proc.communicate(timeout=self.timeout)
@@ -124,6 +126,12 @@ class PythonREPL:
             stdout, stderr = stdout.strip(), stderr.strip().replace(script, "<temporary_file>")
             if proc.returncode == 0:
                 return True, stdout
+            if proc.returncode < 0:  # killed by a signal, typically a resource limit
+                sig = signal.Signals(-proc.returncode).name
+                reason = {"SIGXCPU": f"Execution timed out (CPU time limit of {self.timeout + 1}s exceeded).",
+                          "SIGKILL": "Execution was killed (time or memory limit).",
+                          "SIGXFSZ": "Execution exceeded the file-size limit."}.get(sig, f"Execution killed by {sig}.")
+                return False, f"{stdout}\n{reason}" if stdout else reason
             return False, f"{stdout}\n{stderr}" if stdout else stderr
 
 

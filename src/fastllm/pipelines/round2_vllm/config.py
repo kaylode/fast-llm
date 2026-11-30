@@ -1,9 +1,9 @@
 """Round 2 (GPU, vLLM) configuration, based on the submission (vllm-khoi:inferenceFinal, 2025-11-23 15:06 UTC).
 
-Model, prompts, batch sizes and vLLM engine settings are the scored values, except
-for two post-competition changes marked below: model-based routing
-(ROUTING_MODE="llm", submitted: label) and the Python math tool
-(USE_PYTHON_CODE=True, submitted: False). Set them back to reproduce the scored run.
+Defaults are the scored settings. Two post-competition features are supported but
+off by default:
+- model-based routing: ROUTING_MODE="llm" (FASTLLM_ROUTING_MODE=llm)
+- the Python math tool: USE_PYTHON_CODE=True (FASTLLM_USE_PYTHON_CODE=1, plus --allow-code-exec)
 """
 import inspect
 import json
@@ -38,7 +38,7 @@ class ExperimentConfig:
     TOPIC_ROUTING = True
     # "llm":   the model classifies each question from its text (Routers.TopicRouting prompt).
     # "label": group by the question's own subject/topic field (what the submission did).
-    ROUTING_MODE = os.environ.get("FASTLLM_ROUTING_MODE", "llm")
+    ROUTING_MODE = os.environ.get("FASTLLM_ROUTING_MODE", "label")
 
     # Questions sent through the engine as a smoke test after start-up (0 to skip).
     WARMUP_SAMPLES = 10
@@ -67,9 +67,9 @@ class ExperimentConfig:
             DEFAULT_ANSWER = ""
             MAX_NEW_TOKENS = 256
 
-            # Submitted value: False. Running the code also needs FASTLLM_ALLOW_CODE_EXECUTION=1;
+            # Off as submitted. When enabled, running the code also needs FASTLLM_ALLOW_CODE_EXECUTION=1;
             # otherwise math falls back to direct generation.
-            USE_PYTHON_CODE = os.environ.get("FASTLLM_USE_PYTHON_CODE", "1") == "1"
+            USE_PYTHON_CODE = os.environ.get("FASTLLM_USE_PYTHON_CODE", "0") == "1"
             MAX_NEW_TOKENS_PYTHON = 384  # round-1 value; the code must fit or it is cut off
             # Submitted wording said "returning the final answer"; the tool reads stdout, so ask for print().
             PYTHON_SYSTEM_PROMPT = "You excel at math and coding. Please provide the python code to solve the math problem by solving it step by step and print the final answer. Import necessary Python libraries (only math, numpy and sympy)."

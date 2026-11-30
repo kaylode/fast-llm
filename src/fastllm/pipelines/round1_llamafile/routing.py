@@ -5,7 +5,7 @@ It takes the topic from the question's own ``subject``/``topic`` field, so no
 model prediction is involved. Answers are tagged ``topic_source="label"``, so
 routing accuracy is never reported for them.
 
-``classify_question_topic`` (the default since the competition) asks the model to classify each question through
+``classify_question_topic`` (optional, ROUTING_MODE="llm") asks the model to classify each question through
 the llamafile server (grammar-constrained for non-Qwen models). Answers are
 tagged ``topic_source="llm"``, and routing accuracy is measured against the
 gold labels.
