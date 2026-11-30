@@ -2,8 +2,8 @@
 
 Model, prompt, port and server settings are the scored values. Paths now come
 from ``fastllm.paths`` (env-overridable) and are no longer hard-coded.
-Defaults are the submitted settings. Model-based routing is available as an option
-(ROUTING_MODE="llm" / FASTLLM_ROUTING_MODE=llm).
+Defaults are the submitted settings. Other routing modes are options:
+ROUTING_MODE="rules" (no model call) or "llm" (the model classifies), via FASTLLM_ROUTING_MODE.
 """
 import inspect
 import json
@@ -71,6 +71,7 @@ class ExperimentConfig:
     # Routing Configuration
     # Questions longer than MAX_QUESTION_TOKENS whitespace-separated words are truncated.
     TOPIC_ROUTING = True
+    # "rules": route by text rules, no model call (pipelines/common/rule_routing.py).
     # "llm":   classify the topic with the model first (routing.classify_question_topic).
     # "label": route on the question's own `subject`/`topic` field (what the submission did).
     ROUTING_MODE = os.environ.get("FASTLLM_ROUTING_MODE", "label")

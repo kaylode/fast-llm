@@ -112,3 +112,12 @@ def test_math_tool_answers_multiple_choice_with_the_option(model, monkeypatch):
     answers = {a["questionID"]: a for a in model([dict(q) for q in qs])}
     assert answers[0]["answer"] == "B. 4" and answers[0]["choice_matched"] is True
     assert answers[1]["answer"] == "plain answer" and answers[1]["choice_matched"] is False  # fell back
+
+
+def test_rules_routing_needs_no_model_call(model, monkeypatch):
+    monkeypatch.delenv("FASTLLM_ALLOW_CODE_EXECUTION", raising=False)
+    monkeypatch.setattr(model.config, "ROUTING_MODE", "rules")
+    answers = model([dict(q) for q in QUESTIONS])
+    assert [a["topic"] for a in answers] == ["math", "math", "general", "general"]
+    assert all(a["topic_source"] == "rules" for a in answers)
+    assert not any("classifies questions" in p for call in model.llm.calls for p in call)

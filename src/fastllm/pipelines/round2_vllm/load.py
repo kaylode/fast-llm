@@ -61,8 +61,13 @@ class MyModel:
         from fastllm.pipelines.round2_vllm.vllm_setup import vllm_call
 
         print(f"Received {len(questions)} questions for inference.", flush=True)
-        if getattr(self.config, "ROUTING_MODE", "label") == "llm":
+        mode = getattr(self.config, "ROUTING_MODE", "label")
+        if mode == "llm":
             questions = routing.classify_question_topic(self.llm, questions, self.config)
+        elif mode == "rules":
+            from fastllm.pipelines.common.rule_routing import route_by_rules
+
+            questions = route_by_rules(questions)
         else:
             questions = routing.route_by_label(questions)
         results = vllm_call(model=self.llm, questions=questions, config=self.config)

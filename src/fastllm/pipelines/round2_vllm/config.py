@@ -2,7 +2,7 @@
 
 Defaults are the scored settings. Two post-competition features are supported but
 off by default:
-- model-based routing: ROUTING_MODE="llm" (FASTLLM_ROUTING_MODE=llm)
+- rule-based or model-based routing: ROUTING_MODE="rules" / "llm" (FASTLLM_ROUTING_MODE)
 - the Python math tool: USE_PYTHON_CODE=True (FASTLLM_USE_PYTHON_CODE=1, plus --allow-code-exec)
 """
 import inspect
@@ -36,6 +36,7 @@ class ExperimentConfig:
 
     # Routing Configuration
     TOPIC_ROUTING = True
+    # "rules": text rules, no model call (math / chinese / general; pipelines/common/rule_routing.py).
     # "llm":   the model classifies each question from its text (Routers.TopicRouting prompt).
     # "label": group by the question's own subject/topic field (what the submission did).
     ROUTING_MODE = os.environ.get("FASTLLM_ROUTING_MODE", "label")

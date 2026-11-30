@@ -6,6 +6,7 @@ This keeps the competition interface: each question is a dict with
 
 from __future__ import annotations
 
+from fastllm.pipelines.common.rule_routing import route_by_rules
 from fastllm.pipelines.round1_llamafile import routing, server
 from fastllm.pipelines.round1_llamafile.config import loadConfig
 
@@ -30,6 +31,8 @@ class MyModel:
         if config.TOPIC_ROUTING:
             if config.ROUTING_MODE == "llm":
                 all_questions = routing.classify_question_topic(all_questions, config)
+            elif config.ROUTING_MODE == "rules":
+                all_questions = route_by_rules(all_questions)
             else:
                 all_questions = routing.route_by_label(all_questions)
         if config.SORT_QUESTIONS:

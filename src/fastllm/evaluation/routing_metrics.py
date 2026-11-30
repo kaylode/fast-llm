@@ -36,12 +36,24 @@ def gold_topic(question: dict) -> Optional[str]:
     return normalize_topic(question.get("topic") or question.get("subject"))
 
 
+# The pipelines have three distinct prompts: math, Chinese, and a shared concise-answer
+# prompt for everything else. Route accuracy measures whether a question got the right prompt.
+def to_route(topic: Optional[str]) -> Optional[str]:
+    if topic is None:
+        return None
+    return topic if topic in ("math", "chinese") else "general"
+
+
+def gold_route(question: dict) -> Optional[str]:
+    return to_route(gold_topic(question))
+
+
 def routing_accuracy(pairs: Iterable[tuple[dict, dict]]) -> dict:
     """``pairs`` are (question, answer) dicts. Returns accuracy and a confusion count."""
-    correct = total = from_labels = no_gold = 0
+    correct = total = from_labels = no_gold = route_correct = 0
     confusion: dict = defaultdict(Counter)
     for question, answer in pairs:
-        if answer.get("topic_source") == "label":
+        if answer.get("topic_source") == "label":  # rules / llm / external predictions are scored
             from_labels += 1
             continue
         gold = gold_topic(question)
@@ -52,8 +64,11 @@ def routing_accuracy(pairs: Iterable[tuple[dict, dict]]) -> dict:
         confusion[gold][pred] += 1
         total += 1
         correct += int(pred == gold)
+        route_correct += int(to_route(pred) == to_route(gold))
     return {
         "routing_accuracy": correct / total if total else None,
+        # whether each question got the right prompt (math / chinese / everything else)
+        "route_accuracy": route_correct / total if total else None,
         "routing_evaluated": total,
         "routing_skipped_label_routed": from_labels,
         "routing_skipped_no_gold": no_gold,

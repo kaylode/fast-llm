@@ -1,0 +1,20 @@
+# Round 2 with rule-based routing (no model call), the Python math tool and
+# multiple-choice matching. Rules decide math / chinese / general from the text alone
+# (97-98% of questions get the right prompt on held-out sets, vs 88% for model routing).
+name: round2-gpu-rules-code
+description: Round 2 + rule-based routing + Python math tool with multiple-choice matching.
+pipeline: round2-vllm
+data: [final/questions_1611.csv]
+devices: "0"
+allow_code_exec: true
+evaluate_routing: true
+overrides:
+  routing_mode: rules
+  use_python_code: true
+  match_choices: true
+  kv_cache_dtype: fp8_e5m2
+env:
+  VLLM_USE_V1: "0"
+judges:
+  - {model: "hf:google/gemma-3-4b-it", devices: "0"}
+  - {model: "hf:Qwen/Qwen2.5-7B-Instruct", devices: "0"}

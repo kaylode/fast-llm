@@ -37,7 +37,7 @@ class Overrides(_Strict):
     """
 
     # round1-llamafile / round2-vllm
-    routing_mode: Optional[Literal["label", "llm"]] = None
+    routing_mode: Optional[Literal["label", "llm", "rules"]] = None
     use_python_code: Optional[bool] = None
     match_choices: Optional[bool] = None
     warmup_samples: Optional[int] = Field(None, ge=0)
