@@ -56,3 +56,22 @@ def test_run_refuses_to_overwrite_and_judges_need_predictions(tmp_path, capsys):
     (tmp_path / "results" / "e").mkdir(parents=True)
     assert run_experiment(cfg) == 2                                   # would overwrite a run
     assert "already exists" in capsys.readouterr().out
+
+
+def test_cli_overrides_are_recorded_in_the_effective_config(tmp_path, monkeypatch):
+    import subprocess
+
+    import yaml
+
+    cfg = tmp_path / "e.yaml"
+    cfg.write_text(f"name: e\npipeline: hf-baseline\ndata: [a.csv]\nresults_dir: {tmp_path}/r\n")
+
+    def fake_run(cmd, env):  # the benchmark "succeeds" and creates its run directory
+        (tmp_path / "r" / "x").mkdir(parents=True)
+        return subprocess.CompletedProcess(cmd, 0)
+
+    monkeypatch.setattr(subprocess, "run", fake_run)
+    assert run_experiment(cfg, only="benchmark", name="x", data=["b.csv"], limit=3) == 0
+    recorded = yaml.safe_load((tmp_path / "r" / "x" / "experiment.yaml").read_text())
+    assert recorded["name"] == "x" and recorded["data"] == ["b.csv"] and recorded["limit"] == 3
+    assert recorded["source"] == str(cfg)

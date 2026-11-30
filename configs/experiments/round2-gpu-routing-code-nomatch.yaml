@@ -1,0 +1,19 @@
+# Ablation: round2-gpu-routing-code with match_choices off, to isolate the effect of
+# mapping the math tool's computed value to the multiple-choice option.
+name: round2-gpu-routing-code-nomatch
+description: Ablation of round2-gpu-routing-code without multiple-choice matching.
+pipeline: round2-vllm
+data: [final/questions_1611.csv]
+devices: "0"
+allow_code_exec: true
+evaluate_routing: true
+overrides:
+  routing_mode: llm
+  use_python_code: true
+  match_choices: false
+  kv_cache_dtype: fp8_e5m2
+env:
+  VLLM_USE_V1: "0"
+judges:
+  - {model: "hf:google/gemma-3-4b-it", devices: "0"}
+  - {model: "hf:Qwen/Qwen2.5-7B-Instruct", devices: "0"}

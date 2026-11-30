@@ -42,6 +42,9 @@ It contains:
 0.57 / 0.55. Model routing + the Python math tool gave 0.56 / 0.60 in 128 s. The judges
 disagree on the direction, the time cost is clear, so both stay opt-in
 ([details](docs/experiments/2026-11-30-round2-routing-and-code-tool.md)).
+On a multiple-choice-heavy 500-question set, adding choice matching to the tool gave
+0.546 / 0.518 vs 0.528 / 0.498 for the scored settings, but at 3.1× the time and not
+statistically significant ([details](docs/experiments/2026-11-30-round2-mc500.md)).
 
 Re-run with `make measure-round1`. Numbers vary with hardware and load.
 

@@ -71,6 +71,7 @@ def main(argv=None) -> int:
     r.add_argument("--only", choices=["benchmark", "judge"], help="run just one step")
     r.add_argument("--name", help="override the run name from the config")
     r.add_argument("--limit", type=int, help="override the number of questions (e.g. for a smoke test)")
+    r.add_argument("--data", nargs="+", help="override the question files from the config")
     r.add_argument("--dry-run", action="store_true", help="print the steps without running them")
 
     e = sub.add_parser("evaluate", help="score existing predictions (JSONL with questionID and answer)")
@@ -90,7 +91,8 @@ def main(argv=None) -> int:
     if args.command == "run":
         from fastllm.experiment import run_experiment
 
-        return run_experiment(args.config, only=args.only, dry_run=args.dry_run, limit=args.limit, name=args.name)
+        return run_experiment(args.config, only=args.only, dry_run=args.dry_run, limit=args.limit, name=args.name,
+                              data=args.data)
 
     if args.command == "benchmark":
         from fastllm.benchmark import BenchmarkOptions, run_benchmark

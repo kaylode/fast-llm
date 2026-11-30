@@ -196,10 +196,12 @@ def _elapsed_arg(exp: Experiment) -> list[str]:
 
 
 def run_experiment(path: str | os.PathLike, only: Optional[str] = None, dry_run: bool = False,
-                   limit: Optional[int] = None, name: Optional[str] = None) -> int:
+                   limit: Optional[int] = None, name: Optional[str] = None,
+                   data: Optional[list[str]] = None) -> int:
     exp = load_experiment(path)
-    if name:
-        exp = Experiment.model_validate({**exp.model_dump(), "name": name})
+    updates = {k: v for k, v in (("name", name), ("data", data), ("limit", limit)) if v}
+    if updates:
+        exp = Experiment.model_validate({**exp.model_dump(), **updates})
     run_dir = Path(exp.results_dir) / exp.name
     if only in (None, "benchmark") and run_dir.exists() and not dry_run:
         print(f"[{exp.name}] {run_dir} already exists; pass --name to pick another run name "
@@ -226,7 +228,10 @@ def run_experiment(path: str | os.PathLike, only: Optional[str] = None, dry_run:
             print(f"[{exp.name}] {kind} failed with exit code {rc}", flush=True)
             return rc
         if kind == "benchmark":
-            import shutil
+            import yaml
 
-            shutil.copyfile(path, Path(exp.results_dir) / exp.name / "experiment.yaml")
+            # The effective experiment (with any command-line overrides), not just the source file.
+            effective = {"source": str(path), **exp.model_dump(exclude_defaults=True)}
+            with open(Path(exp.results_dir) / exp.name / "experiment.yaml", "w", encoding="utf-8") as f:
+                yaml.safe_dump(effective, f, sort_keys=False, allow_unicode=True)
     return 0
