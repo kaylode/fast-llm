@@ -39,3 +39,15 @@ def ensure_llamafile_on_path() -> None:
             f"{', '.join(missing)} not found. Run scripts/download_llamafile.sh "
             f"(installs to {llamafile_home()}) or set LLAMAFILE_HOME."
         )
+
+
+def ape_command(tool: str, *args) -> list[str]:
+    """Command line for a llamafile tool or .llamafile executable.
+
+    These are Actually Portable Executables. Some Linux hosts register a binfmt
+    handler (WINE/run-detectors) for their ``MZ`` header, so executing them
+    directly fails with "unable to find an interpreter". Running them through
+    ``sh`` works everywhere, because an APE file is also a valid shell script.
+    """
+    path = shutil.which(tool) or tool
+    return ["sh", path, *map(str, args)]

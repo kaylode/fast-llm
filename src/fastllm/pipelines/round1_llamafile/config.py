@@ -6,6 +6,7 @@ Post-competition change: ROUTING_MODE="llm" (submitted: "label").
 """
 import inspect
 import json
+import os
 
 
 class ExperimentConfig:
@@ -66,7 +67,7 @@ class ExperimentConfig:
     # "llm":   classify the topic with the model first (routing.classify_question_topic).
     # "label": route on the question's own `subject`/`topic` field (what the submission did).
     # Submitted value: "label".
-    ROUTING_MODE = "llm"
+    ROUTING_MODE = os.environ.get("FASTLLM_ROUTING_MODE", "llm")
 
     # Number of math questions sent through the server as a smoke test after start-up (0 to skip).
     WARMUP_SAMPLES = 10
@@ -96,7 +97,7 @@ class ExperimentConfig:
 
             # Scored setting. Execution additionally requires FASTLLM_ALLOW_CODE_EXECUTION=1;
             # without it math questions fall back to direct generation.
-            USE_PYTHON_CODE = True
+            USE_PYTHON_CODE = os.environ.get("FASTLLM_USE_PYTHON_CODE", "1") == "1"
             PYTHON_SYSTEM_PROMPT = "You excel at math and coding. Please provide the python code to solve the math problem by solving it step by step and print the final answer. Import necessary libraries (especially math, numpy and sympy)."
             PYTHON_PROMPT = "Solve this math question using Python code: {question}"
 

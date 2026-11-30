@@ -72,13 +72,15 @@ Give your brief judgement and score following the JSON format above.
         import torch
         from transformers import AutoModelForCausalLM, AutoTokenizer
 
+        from fastllm.compat import dtype_kwarg
+
         local = osp.join(model_path, model_name.split('/')[-1]) if model_path else None
         source = local if local and osp.isdir(local) else model_name
         cache_dir = None if source == local else model_path
 
         self.tokenizer = AutoTokenizer.from_pretrained(source, cache_dir=cache_dir)
         self.model = AutoModelForCausalLM.from_pretrained(
-            source, cache_dir=cache_dir, device_map='auto', dtype=torch.bfloat16
+            source, cache_dir=cache_dir, device_map='auto', **dtype_kwarg(torch.bfloat16)
         )
 
     def get_answer(self, question, answer, ground_truth, parse_json:bool=True):

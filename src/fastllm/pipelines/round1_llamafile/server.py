@@ -33,7 +33,7 @@ from tqdm import tqdm
 from fastllm.paths import data_dir, log_dir
 from fastllm.pipelines.common.gguf_export import resolve_gguf
 from fastllm.pipelines.common.llamacpp_client import chat_completion
-from fastllm.pipelines.common.llamafile_bin import ensure_llamafile_on_path
+from fastllm.pipelines.common.llamafile_bin import ape_command, ensure_llamafile_on_path
 from fastllm.pipelines.round1_llamafile.config import ExperimentConfig, get_topic_router_config
 from fastllm.pipelines.round1_llamafile.math_tool import solve_math_question_using_code
 from fastllm.tools.python_exec import code_execution_allowed
@@ -75,7 +75,7 @@ def llamafile_setup(config: ExperimentConfig):
             print(f"Found existing LlamaFile executable {executable}, skipping conversion.")
         else:
             print(f"Converting GGUF model {gguf} to LlamaFile executable ...")
-            subprocess.run(["llamafile-convert", str(gguf)], check=True, cwd=gguf.parent)
+            subprocess.run(ape_command("llamafile-convert", gguf), check=True, cwd=gguf.parent)
         executable.chmod(0o755)
         model_dict["LLAMAFILE"] = str(executable)
 
@@ -87,7 +87,7 @@ def llamafile_setup(config: ExperimentConfig):
         for port in model_dict["PORTS"]:
             config.PORT_TO_MODEL[port] = model_dict["MODEL_NAME"]
             log_path = logs / f"llamafile_server_{port}.log"
-            cmd = [model_dict["LLAMAFILE"], *shlex.split(model_dict["LLAMAFILE_FLAGS"]), "--port", str(port)]
+            cmd = ape_command(model_dict["LLAMAFILE"], *shlex.split(model_dict["LLAMAFILE_FLAGS"]), "--port", port)
             print(f" -> Starting instance on port {port} (log: {log_path})")
             with open(log_path, "w") as log:
                 processes.append(

@@ -60,8 +60,11 @@ def _load_model(cfg: HFBaselineConfig, name: str, device_map: str):
     import torch
     from transformers import AutoModelForCausalLM, AutoTokenizer, BitsAndBytesConfig
 
+    from fastllm.compat import dtype_kwarg
+
     cache_dir = model_cache_dir()
-    kwargs: dict = {"cache_dir": cache_dir, "device_map": device_map, "dtype": torch.bfloat16 if cfg.USE_GPU else torch.float32}
+    kwargs: dict = {"cache_dir": cache_dir, "device_map": device_map,
+                    **dtype_kwarg(torch.bfloat16 if cfg.USE_GPU else torch.float32)}
     tok_kwargs: dict = {"cache_dir": cache_dir}
     if cfg.GGUF_FILE and name == cfg.MODEL_NAME:
         kwargs["gguf_file"] = tok_kwargs["gguf_file"] = cfg.GGUF_FILE

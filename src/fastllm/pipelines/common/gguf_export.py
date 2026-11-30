@@ -20,11 +20,13 @@ def cache2pretrained(model_name: str, cache_dir: Optional[str], hf_saved_model: 
     import torch
     from transformers import AutoModelForCausalLM, AutoTokenizer
 
+    from fastllm.compat import dtype_kwarg
+
     previous = os.environ.get("TOKENIZERS_PARALLELISM")
     os.environ["TOKENIZERS_PARALLELISM"] = "false"
     try:
         tokenizer = AutoTokenizer.from_pretrained(model_name, cache_dir=cache_dir)
-        model = AutoModelForCausalLM.from_pretrained(model_name, cache_dir=cache_dir, dtype=torch.float32)
+        model = AutoModelForCausalLM.from_pretrained(model_name, cache_dir=cache_dir, **dtype_kwarg(torch.float32))
         os.makedirs(hf_saved_model, exist_ok=True)
         tokenizer.save_pretrained(hf_saved_model)
         model.save_pretrained(hf_saved_model)
@@ -49,13 +51,14 @@ def prep_model(model_name: str, cache_dir: Optional[str], hf_saved_dir: Path) ->
 
 def quantize_model(gguf_file: str, quantization_type: str) -> str:
     """Recommended types: Q8_0 | Q6_K | Q5_K_M | Q4_K_M | Q4_K_S. Needs ``llamafile-quantize`` on PATH."""
-    from fastllm.pipelines.common.llamafile_bin import ensure_llamafile_on_path
+    from fastllm.pipelines.common.llamafile_bin import ape_command, ensure_llamafile_on_path
 
     ensure_llamafile_on_path()
     out_gguf_file = gguf_file.replace(".gguf", f"_{quantization_type}.gguf")
     print(f"Quantizing GGUF model {gguf_file} to {quantization_type}, saving to {out_gguf_file} ...")
     subprocess.run(
-        ["llamafile-quantize", "--leave-output-tensor", gguf_file, out_gguf_file, quantization_type], check=True
+        ape_command("llamafile-quantize", "--leave-output-tensor", gguf_file, out_gguf_file, quantization_type),
+        check=True,
     )
     return out_gguf_file
 

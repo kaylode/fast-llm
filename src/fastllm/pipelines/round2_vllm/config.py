@@ -7,6 +7,7 @@ for two post-competition changes marked below: model-based routing
 """
 import inspect
 import json
+import os
 
 
 class ExperimentConfig:
@@ -37,7 +38,7 @@ class ExperimentConfig:
     TOPIC_ROUTING = True
     # "llm":   the model classifies each question from its text (Routers.TopicRouting prompt).
     # "label": group by the question's own subject/topic field (what the submission did).
-    ROUTING_MODE = "llm"
+    ROUTING_MODE = os.environ.get("FASTLLM_ROUTING_MODE", "llm")
 
     # Questions sent through the engine as a smoke test after start-up (0 to skip).
     WARMUP_SAMPLES = 10
@@ -68,7 +69,7 @@ class ExperimentConfig:
 
             # Submitted value: False. Running the code also needs FASTLLM_ALLOW_CODE_EXECUTION=1;
             # otherwise math falls back to direct generation.
-            USE_PYTHON_CODE = True
+            USE_PYTHON_CODE = os.environ.get("FASTLLM_USE_PYTHON_CODE", "1") == "1"
             MAX_NEW_TOKENS_PYTHON = 384  # round-1 value; the code must fit or it is cut off
             # Submitted wording said "returning the final answer"; the tool reads stdout, so ask for print().
             PYTHON_SYSTEM_PROMPT = "You excel at math and coding. Please provide the python code to solve the math problem by solving it step by step and print the final answer. Import necessary Python libraries (only math, numpy and sympy)."
