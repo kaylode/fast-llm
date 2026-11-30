@@ -1,7 +1,0 @@
-unsloth_compiled_cache/
-__pycache__/
-*.pyc
-llama.cpp/
-gemma-3-finetune/
-outputs/
-Modelfile

@@ -1,0 +1,9 @@
+torch
+transformers
+accelerate
+pandas
+sentencepiece
+openai 
+sympy
+numpy
+rich
