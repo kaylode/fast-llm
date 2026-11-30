@@ -1,0 +1,71 @@
+[build-system]
+requires = ["hatchling>=1.25"]
+build-backend = "hatchling.build"
+
+[project]
+name = "fastllm"
+version = "0.2.0.dev0"
+description = "Hardware-aware LLM inference and evaluation, from the Huawei Fast-LLM Hackathon 2025 submissions"
+readme = "README.md"
+requires-python = ">=3.12"
+authors = [
+  { name = "Minh-Khoi Pham" },
+  { name = "Thang-Long Nguyen-Ho" },
+]
+classifiers = [
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3.12",
+]
+# Core: evaluation, data loading and the CLI. Inference backends are extras,
+# so a plain install never has to resolve CUDA/PyTorch.
+dependencies = [
+  "pandas>=2.2",
+  "numpy>=1.26",
+  "openpyxl>=3.1",
+  "requests>=2.31",
+  "tqdm>=4.66",
+  "pydantic>=2.7",
+  "regex>=2024.4.16",
+  "python-dotenv>=1.0",
+  "math-verify[antlr4_13_2]>=0.7",
+]
+
+[project.optional-dependencies]
+# Round 1: Llamafile on CPU. torch/transformers are needed to export HF -> GGUF.
+llamafile = ["torch>=2.4", "transformers>=4.51", "gguf==0.17.1", "sentencepiece>=0.2", "sympy>=1.13", "rich>=13"]
+# Round 2: vLLM on GPU (GGUF export also goes through llamafile-quantize).
+vllm = ["vllm>=0.9.2", "transformers>=4.51", "gguf==0.17.1", "sentencepiece>=0.2"]
+# Hugging Face Transformers reference baseline.
+hf = ["torch>=2.4", "transformers>=4.51", "accelerate>=1.0", "sentencepiece>=0.2"]
+hf-quant = ["bitsandbytes>=0.45"]
+rag = ["bm25s>=0.2", "faiss-cpu>=1.11", "sentence-transformers>=3.0", "pyarrow>=16", "blingfire>=0.1.8"]
+# SGLang LLM-as-a-judge client (server runs separately; see deploy/sglang-judge).
+judge = ["sglang[openai]==0.4.7"]
+datasets = ["datasets>=3.0"]
+wandb = ["wandb>=0.18"]
+dev = ["pytest>=8", "ruff>=0.6"]
+
+[project.scripts]
+fastllm = "fastllm.cli:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/fastllm"]
+
+[tool.uv]
+# vLLM and SGLang pin incompatible torch versions; never install both together.
+conflicts = [[{ extra = "vllm" }, { extra = "judge" }]]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
+
+[tool.ruff]
+line-length = 120
+target-version = "py312"
+extend-exclude = ["src/fastllm/pipelines/common/convert_hf_to_gguf.py"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B"]
+# Inherited code: bare excepts, one-line ifs and whitespace inside prompt strings (changing
+# those would change what the judge sees). New code should not rely on these exemptions.
+ignore = ["E501", "E402", "B905", "B007", "E722", "E701", "W291", "W293"]

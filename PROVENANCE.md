@@ -1,86 +1,89 @@
 # Provenance
 
-This branch (`refactor/v2`) starts as an **unchanged snapshot** of the parts of the
-Huawei Fast-LLM Hackathon 2025 project worth keeping. It is an orphan branch: it
-shares no history with the old branches, so the old history (and anything sensitive
-in it) does not come along. Later refactoring commits build on top of this snapshot.
+This branch (`refactor-v2`) is an orphan branch: it shares no history with the
+competition branches, so the old history (and anything sensitive in it) does not
+come along. Its first commit, `b9ec002`, is an **unchanged snapshot** of the parts
+worth keeping. Later commits refactor that snapshot into the `src/fastllm` package.
 
-The original repository and all of its branches are kept as they are.
+The scored submissions are also tagged in the original history:
+
+| Tag | Commit | What |
+|---|---|---|
+| `round1-final` | `924e1825c346fec111616fe5f77d449c20bcf802` | Round 1, CPU / Llamafile (`submission` branch, 2025-11-23 04:12 UTC) |
+| `round2-final` | `813017d5f0c2d4b35dc4378c233800a4c047fc7c` | Round 2, GPU / vLLM (`vllm-khoi:inferenceFinal/`, 2025-11-23 15:06 UTC) |
 
 ## What came from where
 
-| Path here | Source branch | Source path | Source commit |
-|---|---|---|---|
-| `round1-cpu-llamafile/` | `submission` | `inferencePipeline/` | `924e1825` (2025-11-23 04:12 UTC, "submission 4am 23 nov") |
-| `round1-cpu-llamafile/_harness/` | `submission` | repo root (benchmark.py, Dockerfile, Makefile, …) | `924e1825` |
-| `round2-gpu-vllm/` | `vllm-khoi` | `inferenceFinal/` | `813017d5` (2025-11-23 15:06 UTC) |
-| `round2-gpu-vllm/_harness/` | `vllm-khoi` | repo root | `813017d5` |
-| `baseline-hf/` | `vllm-code` | `inferencePipelineHF/` | `ff3f31b9` (2025-11-23 20:02 UTC) |
-| `evaluation/fastllm_evaluation/` | `vllm-code` | `fastllm_evaluation/` | `ff3f31b9` |
-| `evaluation/sglang-judge-server/` | `vllm-code` | `llm-deploy/` | `ff3f31b9` |
-| `data/` | `vllm-code` | `data/` | `ff3f31b9` |
-| `COMPETITION.md` | `submission` | `COMPETITION.md` | `924e1825` |
+| Now | Snapshot path (`b9ec002`) | Original source |
+|---|---|---|
+| `src/fastllm/pipelines/round1_llamafile/` | `round1-cpu-llamafile/` | `submission:inferencePipeline/` |
+| `src/fastllm/pipelines/round2_vllm/` | `round2-gpu-vllm/` | `vllm-khoi:inferenceFinal/` |
+| `src/fastllm/pipelines/hf_baseline/` | `baseline-hf/` (`load_batch.py`, `retrieval/`) | `vllm-code:inferencePipelineHF/` |
+| `src/fastllm/pipelines/common/` | GGUF export and llamafile set-up duplicated in both rounds; vendored `convert_hf_to_gguf.py` | both rounds |
+| `src/fastllm/tools/python_exec.py` | `round1-cpu-llamafile/coding.py` | `submission:inferencePipeline/coding.py` |
+| `src/fastllm/evaluation/` | `evaluation/fastllm_evaluation/{metrics,utilities}` | `vllm-code:fastllm_evaluation/` |
+| `src/fastllm/evaluation/metrics/judge_sglang.py` | `…/metrics/llm_judge_localhost.py` | same |
+| `src/fastllm/data/load_data.py` | `…/dataloader/load_data.py` | same |
+| `deploy/sglang-judge/` | `evaluation/sglang-judge-server/` | `vllm-code:llm-deploy/` |
+| `data/` | `data/` | `vllm-code:data/` |
+| `src/fastllm/cli.py`, `benchmark.py` | replace `*/_harness/benchmark.py` | — |
 
-Full SHAs:
-- `submission` = `924e1825c346fec111616fe5f77d449c20bcf802`
-- `vllm-khoi`  = `813017d5f0c2d4b35dc4378c233800a4c047fc7c`
-- `vllm-code`  = `ff3f31b99d939a67393c3ce5a23d76aaef187213`
+Removed after the snapshot (still available in `b9ec002`, the tags and the old branches):
+- `_harness/` folders: the competition Dockerfiles, Makefiles, `run.py` and
+  `benchmark.py`. They are replaced by the `fastllm` CLI, the root `Makefile` and
+  `.env.example`. Docker images are not provided yet.
+- The HF baseline's `load_single.py` and `load_multiproc.py` variants.
+  `load_batch.py` is the baseline that was used.
+- Round 2's unused copies of `routing.py`, `coding.py`, `llamafile_setup.py`, the
+  `load2.py` variant, and per-pipeline copies of `questions_1611.csv`/`sample_data.csv`.
+- The vendored `gguf-py/` (replaced by the pinned PyPI package `gguf==0.17.1`).
 
-## Components
-
-- **Round 1 (CPU, scored)**: Llamafile server(s) on a 16-core AMD CPU, GGUF-quantised
-  model, topic routing (`routing.py`), Python tool for math (`coding.py`), and
-  topic/language-specific prompts (`config.py`).
-- **Round 2 (GPU, scored)**: the round-1 pipeline moved onto vLLM. It uses Qwen3-4B,
-  keeps routing and the Python math tool, and adds `vllm_setup.py`.
-  `llamafile_setup.py` and `load2.py` are leftovers kept in the snapshot.
-- **HF baseline**: plain Hugging Face Transformers inference (single, batched and
-  multiprocess), with optional BM25 and embedding retrieval. On `submission` it is
-  the same apart from `requirements.txt`.
-- **SGLang LLM-as-a-judge**: `evaluation/fastllm_evaluation/metrics/llm_judge_localhost.py`
-  scores answers with a structured, constrained-decoding SGLang program (a
-  correct/incorrect/incomplete choice, then analysis, then a JSON verdict). The
-  server it connects to (`LLM_HOST`/`LLM_PORT`, default `localhost:30000`) is started
-  with the scripts in `evaluation/sglang-judge-server/` (docker-compose or udocker).
-
-## Deliberately left out
+## Not carried over at all
 
 | Excluded | Why | How to restore |
 |---|---|---|
-| `cosmos/wget`, `cosmos/unzip` in both rounds (about 7 MB executables each) | Third-party Cosmopolitan binaries. `llamafile_setup.py` copies them onto `PATH` because the offline competition machine had no wget/unzip. | `git show 924e1825:inferencePipeline/cosmos/wget > round1-cpu-llamafile/cosmos/wget` (same for `unzip`, then `chmod +x`), or download them from cosmo.zip |
-| `llm-deploy/udocker/.env` | A local env file (paths and ports only, no secrets) that should never have been committed | Copy `udocker/.env.example` |
+| `cosmos/wget`, `cosmos/unzip` (about 7 MB executables each) | Cosmopolitan binaries the offline competition machine needed. Use `COSMOS_HOME` if your host lacks wget/unzip | `git show round1-final:inferencePipeline/cosmos/wget` |
+| `llamafile-0.9.3/` release | Downloaded by `scripts/download_llamafile.sh` | — |
+| `llm-deploy/udocker/.env` | Local env file (paths and ports only, no secrets) | Copy `.env.example` |
 | `inferencePipelinePace/` (AMD-PACE) | Abandoned experiment (`pace2`: "2.6tok/s") with a vendored C++ library | Old branches |
-| `inferencePipelineLlamafile/`, `submissions/qualification/*` | Earlier versions of the round-1 pipeline, replaced by `submission` | Old branches |
-| `vllm-code:inferencePipeline/` | A later vLLM variant (Qwen3-0.6B GGUF, no routing) that was not the round-2 submission | `git show ff3f31b9:inferencePipeline/...` |
+| `inferencePipelineLlamafile/`, `submissions/qualification/*` | Earlier versions of the round-1 pipeline | Old branches |
+| `vllm-code:inferencePipeline/` | Later vLLM variant (Qwen3-0.6B GGUF, no routing), not the round-2 submission | `git show ff3f31b9:inferencePipeline/...` |
 | `llm-sft/`, `resources/` | Fine-tuning experiments and third-party PDFs | Old branches |
-| `main:llm-deploy/udocker/serve.sh` variant | Cluster-specific (hard-coded user paths) | `git show origin/main:llm-deploy/udocker/serve.sh` |
 
-## Known issues (not fixed in the snapshot)
+## Corrections to the snapshot description
 
-These are recorded here so the refactor can fix them with tests:
+- Round 2 does **not** use the Python math tool. Its config had
+  `USE_PYTHON_CODE = False`, and its vLLM path never calls the tool.
+- Neither scored pipeline predicted topics with a model. Round 1 copied each
+  question's `subject` label into `topic` (`classify_question_topic_new`), and
+  round 2 grouped questions by that label. The LLM classifier
+  (`classify_question_topic`) existed but was not used for the submissions.
+- The `% 1000` normalisation in `coding.py` sat in `extract_boxed_text`, which the
+  pipelines never called. It did not affect submitted answers.
 
-1. `utilities/logger.py` counts output "tokens" with `str.split()`, so throughput is
-   really words/s. This is wrong for Chinese text.
-2. `utilities/logger.py` copies **all** of `os.environ` into the run config and W&B,
-   which leaks credentials such as `WANDB_API_KEY`.
-3. `metrics/__init__.py` scores routing as correct for every history, geography or
-   Chinese question, whatever topic was predicted.
-4. `metrics/__init__.py` lines answers up with questions using `sort` + `zip`. A
-   missing answer drops rows and can pair answers with the wrong questions; an
-   unknown ID crashes it.
-5. `coding.py` (both rounds) applies the competition-specific `% 1000` answer
-   normalisation and runs generated code in an unsandboxed subprocess.
-6. `llm_judge_localhost.py` writes the Context, Analysis and Justification steps all
-   to the same `sgl.gen("analysis")` variable, so only the last one is kept.
-7. `round2-gpu-vllm/_harness/benchmark.py` imports `inferencePipeline` (the old
-   vLLM-only pipeline), not this round-2 pipeline.
-8. Every `_harness/Dockerfile` runs `run.sh`, which does not exist on any of the
-   source branches.
-9. `round2-gpu-vllm/load.py` hard-codes `CUDA_VISIBLE_DEVICES=0` and
-   `NCCL_SOCKET_IFNAME=eth0` at import time.
-10. Hard-coded personal and cluster paths, including teammates' usernames, appear in
-    `baseline-hf/retrieval/embedding_retrieval.py`, `baseline-hf/load_batch.py`,
-    `evaluation/sglang-judge-server/{docker,udocker}/.env.example`,
-    `evaluation/sglang-judge-server/udocker/serve.sh` and
-    `round2-gpu-vllm/convert_hf_to_gguf.py`. Replace them with config or env vars
-    before any public release.
+## Issues found and how they were fixed
+
+| # | Issue (competition code) | Effect | Fix | Test |
+|---|---|---|---|---|
+| 1 | Output "tokens" counted with `str.split()` | Throughput was words/s; Chinese answers counted as about 1 token | Pipelines report `num_output_tokens` from the backend; tokens/s is only reported when every answer has a real count; words/s kept under its own name | `test_tokens.py` |
+| 2 | Logger copied all of `os.environ` into `config.json` and W&B | Leaked `WANDB_API_KEY`, `HF_TOKEN`, … into run configs | Explicit allowlist, with secret-looking names always dropped | `test_tracking.py` |
+| 3 | Routing scored 1 for every history/geography/Chinese question | Inflated routing accuracy | Prediction compared with the gold label; label-routed answers are not scored | `test_routing_metrics.py` |
+| 4 | Answers matched to questions by `sort` + `zip` | Unknown ID crashed; a missing answer shifted later answers onto the wrong questions | Matched by ID; missing, duplicate, unknown and failed predictions are reported and score 0 | `test_alignment.py` |
+| 5 | Generated code run with a plain `subprocess`; `% 1000` always applied | Model-written code ran with full user environment and credentials | Off by default (`FASTLLM_ALLOW_CODE_EXECUTION=1`); isolated interpreter, stripped env, CPU/memory/file limits, process-group kill; modulo optional. Still not a sandbox (see module docstring) | `test_python_exec.py` |
+| 6 | SGLang judge wrote context/analysis/justification to one variable; connected to the server at import | Intermediate fields overwritten (scores unaffected: only the final JSON was used); importing needed a live server; `parse_json=False` path referenced an undefined `e` | Distinct variables, lazy connection, injectable batch function | `test_judge_sglang.py` |
+| 7 | Round-2 `benchmark.py` imported the old vLLM-only `inferencePipeline` | Benchmarks skipped the round-2 pipeline | One CLI selects pipelines by name | `fastllm pipelines` |
+| 8 | Dockerfiles ran a `run.sh` that did not exist | Images could not start | Dockerfiles removed; not replaced yet | — |
+| 9 | Round 2 forced `CUDA_VISIBLE_DEVICES=0`, NCCL/Ray settings at import | Overrode the user's environment | Removed (only `VLLM_USE_V1` is defaulted) | — |
+| 10 | Hard-coded personal and cluster paths and hostnames | Did not run elsewhere; exposed usernames | `fastllm.paths` + env vars; placeholders in deploy files | — |
+| 11 | Round 1: a failed request returned no `answer` key | Evaluator raised `KeyError` | Always returns `answer` plus `error` | `test_round1_requests.py` |
+| 12 | `questions_1611.csv` has duplicate `questionID`s | Unsafe for ID-based matching | Loader renumbers IDs and keeps `source_questionID` | `test_evaluation.py` |
+| 13 | HF baseline imported a module missing from its folder; walked `/app`, printed all env vars, `pip install`-ed at runtime; right-padded batches | Could not import; leaked env; wrong batched outputs | Rewritten loader: no side effects, left padding, EOS-aware token counts | HF smoke run |
+| 14 | `load_science_questions` defined twice; the first read a non-existent column | Dead code | First copy removed | lint |
+| 15 | Fixed 25 s sleeps waiting for llamafile servers | Slow, and no failure detection | Polls `/health`, fails fast if a server exits | — |
+
+## Behaviour intentionally kept
+
+Prompts, model choices, quantisation types, llamafile flags, vLLM engine settings,
+ports, worker counts, sorting and truncation (`MAX_QUESTION_TOKENS` counts
+whitespace-separated words) are as submitted. That way the historical results can
+be reproduced before anything is tuned.

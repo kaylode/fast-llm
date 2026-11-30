@@ -1,26 +1,121 @@
-# FastLLM (refactor/v2)
+# FastLLM
 
 Hardware-aware LLM inference and evaluation, built from the code our team wrote for
-the Huawei Fast-LLM Hackathon 2025.
+the Huawei Fast-LLM Hackathon 2025. The task was to answer single-turn questions
+on algebra, geography, history and Chinese as quickly as possible, without
+losing accuracy.
 
-> **Status: snapshot.** This branch currently holds the original competition code,
-> unchanged, laid out by component. It is not runnable as one package yet. The
-> refactor into `src/fastllm/` with a single CLI comes in later commits.
-> See [PROVENANCE.md](PROVENANCE.md) for exactly where each file came from and the
-> list of known issues.
+It contains:
 
-| Directory | What it is |
-|---|---|
-| `round1-cpu-llamafile/` | Round-1 submission: Llamafile on CPU, GGUF quantisation, topic routing, Python tool for math |
-| `round2-gpu-vllm/` | Round-2 submission: the same pipeline on vLLM (GPU), Qwen3-4B |
-| `baseline-hf/` | Plain Hugging Face Transformers baseline (single, batched and multiprocess; optional retrieval) |
-| `evaluation/fastllm_evaluation/` | Data loaders, exact-match scoring, math grader, SGLang LLM-as-a-judge, logging |
-| `evaluation/sglang-judge-server/` | Scripts to start the SGLang judge server (docker-compose or udocker) |
-| `data/` | Dev and benchmark question sets. See [data/SOURCES.md](data/SOURCES.md) for licensing status |
-| `*/_harness/` | Each round's original entry points (benchmark.py, Dockerfile, Makefile, …), for reference |
+- **The two scored submissions**, as runnable pipelines:
+  - `round1-llamafile`: a quantised GGUF model served by Llamafile on a 16-core CPU,
+    with topic-specific prompts and an optional Python tool for math.
+  - `round2-vllm`: the same pipeline on vLLM (GPU), using Qwen3-4B Q4_K_M with an
+    fp8 KV cache and prefix caching.
+- **A Hugging Face Transformers baseline** (`hf-baseline`), with options for
+  quantisation, attention type, static KV cache, speculative decoding,
+  `torch.compile` and retrieval.
+- **An evaluation framework** that can score any pipeline's predictions, including
+  ones made outside this repo. It offers exact match, math-verify grading and a
+  structured **SGLang LLM-as-a-judge**, plus throughput measured in real tokens/s.
+- **The question sets** used during the competition (`data/`, see
+  [`data/SOURCES.md`](data/SOURCES.md) for licensing status).
 
-The competition brief is in [COMPETITION.md](COMPETITION.md).
+> Status: the code has been restructured and the evaluation bugs found in review are
+> fixed (see [PROVENANCE.md](PROVENANCE.md)). The competition-era results have **not
+> been re-measured yet** with the corrected token accounting.
 
-Historical results (such as the CPU throughput gain and the leaderboard score) are
-competition-era numbers. They will be re-measured with corrected token accounting
-before being reported as benchmarks.
+## Install
+
+Requires Python 3.12 and [uv](https://docs.astral.sh/uv/).
+
+```bash
+uv sync --extra dev                 # core: evaluation, data, CLI, tests
+uv sync --extra dev --extra hf      # + HF baseline
+uv sync --extra dev --extra llamafile && make llamafile   # + round 1 (CPU)
+uv sync --extra dev --extra vllm    && make llamafile     # + round 2 (GPU; llamafile-quantize builds the GGUF)
+uv sync --extra dev --extra judge   # + SGLang judge client (cannot be combined with vllm)
+```
+
+PyTorch's default wheel targets the newest CUDA. If `torch.cuda.is_available()` is
+false on an older driver, install a matching build (for example from
+`https://download.pytorch.org/whl/cu124`).
+
+## Run
+
+```bash
+uv run fastllm pipelines
+
+# Round 1 on the default dev set; rule-based scoring (exact match + math grading)
+uv run fastllm benchmark --pipeline round1-llamafile --allow-code-exec
+
+# Round 2, judged by the SGLang server (start it first: make judge-server)
+uv run fastllm benchmark --pipeline round2-vllm --judge sglang
+
+# HF baseline on 50 questions from another set
+MODEL_NAME=Qwen/Qwen3-0.6B USE_GPU=1 uv run fastllm benchmark --pipeline hf-baseline \
+    --data final/samples/questions_100s_2211_42.csv --limit 50
+
+# Score predictions produced elsewhere (JSONL with questionID + answer)
+uv run fastllm evaluate --predictions preds.jsonl --data final/questions_1611.csv --elapsed 42.0
+```
+
+`questionID`s are renumbered 0..N-1 when the question files are loaded (the original
+ID is kept as `source_questionID`), so external predictions must use the same files
+and `--limit`.
+
+Every run writes a self-contained directory:
+
+```
+results/<run>/
+  config.json        pipeline settings, data files, judge, flags
+  environment.json   git commit, package versions, hardware, allowlisted env vars (never secrets)
+  predictions.jsonl  raw pipeline output (answer, num_output_tokens, topic, errors)
+  judgments.jsonl    one scored record per question
+  metrics.json       accuracy, per-dataset/topic/type breakdowns, alignment report, tokens/s
+```
+
+Add `--wandb` to mirror the metrics to Weights & Biases.
+
+## Layout
+
+```
+src/fastllm/
+  cli.py, benchmark.py          `fastllm` command and run loop
+  paths.py                      every filesystem location (env-overridable)
+  pipelines/
+    round1_llamafile/           scored round-1 pipeline (config.py holds the submitted settings)
+    round2_vllm/                scored round-2 pipeline
+    hf_baseline/                Transformers baseline (+ retrieval/)
+    common/                     HF -> GGUF export, llamafile tools, llama.cpp client
+  evaluation/
+    alignment.py                match predictions to questions by ID
+    tokens.py                   token / word throughput
+    routing_metrics.py          routing accuracy against gold topics
+    tracking.py                 run directories, safe metadata, optional W&B
+    metrics/                    exact match, math grader, SGLang judge, HF judge
+  tools/python_exec.py          math Python tool (opt-in; resource-limited, not a sandbox)
+  data/load_data.py             question-set loaders
+deploy/sglang-judge/            serve the judge model with SGLang (docker or udocker)
+scripts/download_llamafile.sh   llamafile 0.9.3 tools
+data/                           question sets
+```
+
+## Safety notes
+
+- The math Python tool executes model-written code. It is **off unless**
+  `FASTLLM_ALLOW_CODE_EXECUTION=1` or `--allow-code-exec` is set. Even then it is a
+  resource-limited subprocess, not a sandbox. Only enable it in a disposable
+  container or VM.
+- Run metadata records only allowlisted environment variables. API keys and tokens
+  are never written to disk or to W&B.
+
+## Development
+
+```bash
+make test    # pytest
+make lint    # ruff
+```
+
+See [COMPETITION.md](COMPETITION.md) for the original brief and
+[PROVENANCE.md](PROVENANCE.md) for where every file came from and what was fixed.

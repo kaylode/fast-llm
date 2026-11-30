@@ -22,14 +22,14 @@ marked *unverified* must not be published until that check is done.
 
 ## Loaded at run time from the Hugging Face Hub (not committed)
 
-`evaluation/fastllm_evaluation/dataloader/load_data.py` also downloads:
+`src/fastllm/data/load_data.py` also downloads:
 `cais/mmlu`, `datafreak/Math-algebra`, `nielsprovos/world-history-1500-qa`,
 `vincentkoc/tiny_qa_benchmark`, `GeoGPT-Research-Project/GeoRAG-QA`, `akariasai/PopQA`,
 `squad`, `MuskumPillerum/General-Knowledge`, `cmrc2018`, `YeungNLP/firefly-train-1.1M`,
 `OpenStellarTeam/Chinese-SimpleQA`.
 
-To download them (from the snapshot's original layout):
+To rebuild the pooled set from these sources:
 
 ```
-HF_HUB_OFFLINE=0 TRANSFORMERS_OFFLINE=0 PYTHONPATH=evaluation python evaluation/fastllm_evaluation/dataloader/load_data.py
+uv run --extra datasets python -c "from fastllm.data import load_questions; print(len(load_questions('all')))"
 ```
