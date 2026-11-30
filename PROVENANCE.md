@@ -99,6 +99,7 @@ Removed after the snapshot (still available in `b9ec002`, the tags and the old b
 |---|---|---|---|
 | Model-based topic routing: the model classifies each question from its text; gold labels are ignored, and routing accuracy is reported | `ROUTING_MODE="llm"` (Llamafile, one request per question) | `ROUTING_MODE="llm"` (one batched vLLM call, constrained to the topic names where vLLM supports it) | `FASTLLM_ROUTING_MODE=llm` |
 | Python math tool | on, as submitted | batched code generation, run, fall back to the math prompt on failure. Prompt asks for `print()` (the submitted wording said "returning"); `MAX_NEW_TOKENS_PYTHON=384` | `FASTLLM_USE_PYTHON_CODE=1` |
+| Multiple-choice matching for the math tool: the printed value is mapped to the single option it equals ("B. 93"); no unique match → normal math prompt | `FASTLLM_MATCH_CHOICES=1` (off as submitted) | on whenever the tool is on (`MATCH_CHOICES`) | `FASTLLM_MATCH_CHOICES=1` / `0` |
 
 Measured effect on round 2: no accuracy gain and 2.7× the inference time
 (`docs/experiments/2026-11-30-round2-routing-and-code-tool.md`).

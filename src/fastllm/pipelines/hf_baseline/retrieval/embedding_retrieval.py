@@ -1,12 +1,8 @@
 import json
 import os
-from collections.abc import Iterable
 from typing import List
 
-import blingfire as bf
 import faiss
-
-# blingfire-0.1.8
 import numpy as np
 import pandas as pd
 from sentence_transformers import SentenceTransformer
@@ -24,100 +20,6 @@ INDEX_PATH = os.path.join(WIKI_DIR, "wikipedia_202307.index")
 SAVED_INDEX_PATH = os.path.join(WIKI_DIR, "wikipedia_202307_gemma3.index")
 CORPUS_PATH = os.environ.get("FASTLLM_RETRIEVAL_CORPUS", str(data_dir() / "retrieved_wiki_geography_history_docs.csv"))
 EMBEDDING_MODEL = os.environ.get("FASTLLM_EMBEDDING_MODEL", "google/embeddinggemma-300m")
-
-
-def process_documents(documents: Iterable[str],
-                      document_ids: Iterable,
-                      split_sentences: bool = True,
-                      filter_len: int = 3,
-                      disable_progress_bar: bool = False) -> pd.DataFrame:
-    """
-    Main helper function to process documents from the EMR.
-
-    :param documents: Iterable containing documents which are strings
-    :param document_ids: Iterable containing document unique identifiers
-    :param document_type: String denoting the document type to be processed
-    :param document_sections: List of sections for a given document type to process
-    :param split_sentences: Flag to determine whether to further split sections into sentences
-    :param filter_len: Minimum character length of a sentence (otherwise filter out)
-    :param disable_progress_bar: Flag to disable tqdm progress bar
-    :return: Pandas DataFrame containing the columns `document_id`, `text`, `section`, `offset`
-    """
-
-    df = sectionize_documents(documents, document_ids, disable_progress_bar)
-
-    if split_sentences:
-        df = sentencize(df.text.values,
-                        df.document_id.values,
-                        df.offset.values,
-                        filter_len,
-                        disable_progress_bar)
-    return df
-
-
-def sectionize_documents(documents: Iterable[str],
-                         document_ids: Iterable,
-                         disable_progress_bar: bool = False) -> pd.DataFrame:
-    """
-    Obtains the sections of the imaging reports and returns only the 
-    selected sections (defaults to FINDINGS, IMPRESSION, and ADDENDUM).
-
-    :param documents: Iterable containing documents which are strings
-    :param document_ids: Iterable containing document unique identifiers
-    :param disable_progress_bar: Flag to disable tqdm progress bar
-    :return: Pandas DataFrame containing the columns `document_id`, `text`, `offset`
-    """
-    processed_documents = []
-    for document_id, document in tqdm(zip(document_ids, documents), total=len(documents), disable=disable_progress_bar):
-        row = {}
-        text, start, end = (document, 0, len(document))
-        row['document_id'] = document_id
-        row['text'] = text
-        row['offset'] = (start, end)
-
-        processed_documents.append(row)
-
-    _df = pd.DataFrame(processed_documents)
-    if _df.shape[0] > 0:
-        return _df.sort_values(['document_id', 'offset']).reset_index(drop=True)
-    else:
-        return _df
-
-
-def sentencize(documents: Iterable[str],
-               document_ids: Iterable,
-               offsets: Iterable[tuple[int, int]],
-               filter_len: int = 3,
-               disable_progress_bar: bool = False) -> pd.DataFrame:
-    """
-    Split a document into sentences. Can be used with `sectionize_documents`
-    to further split documents into more manageable pieces. Takes in offsets
-    to ensure that after splitting, the sentences can be matched to the
-    location in the original documents.
-
-    :param documents: Iterable containing documents which are strings
-    :param document_ids: Iterable containing document unique identifiers
-    :param offsets: Iterable tuple of the start and end indices
-    :param filter_len: Minimum character length of a sentence (otherwise filter out)
-    :return: Pandas DataFrame containing the columns `document_id`, `text`, `section`, `offset`
-    """
-
-    document_sentences = []
-    for document, document_id, offset in tqdm(zip(documents, document_ids, offsets), total=len(documents), disable=disable_progress_bar):
-        try:
-            _, sentence_offsets = bf.text_to_sentences_and_offsets(document)
-            for o in sentence_offsets:
-                if o[1]-o[0] > filter_len:
-                    sentence = document[o[0]:o[1]]
-                    abs_offsets = (o[0]+offset[0], o[1]+offset[0])
-                    row = {}
-                    row['document_id'] = document_id
-                    row['text'] = sentence
-                    row['offset'] = abs_offsets
-                    document_sentences.append(row)
-        except:
-            continue
-    return pd.DataFrame(document_sentences)
 
 
 class FAISSParquetRetrieval(BaseRetrieval):
@@ -184,19 +86,6 @@ class FAISSParquetRetrieval(BaseRetrieval):
                     })
 
         wiki_text_data = pd.DataFrame(wiki_text_data)
-
-        # results = {}
-        # ## Parse documents into sentences
-        # if len(wiki_text_data) > 0:
-        #     for query_id in wiki_text_data['query_id'].unique():
-        #         subset = wiki_text_data[wiki_text_data['query_id'] == query_id]
-        #         processed_wiki_text_data = process_documents(
-        #             subset.text.values,
-        #             subset.id.values,
-        #             split_sentences=False,
-        #             disable_progress_bar=True
-        #         )
-        #         results[query_id] = processed_wiki_text_data
 
         return wiki_text_data
 

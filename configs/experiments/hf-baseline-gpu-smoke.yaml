@@ -1,0 +1,12 @@
+# Quick end-to-end check of install + GPU + evaluation (about a minute).
+name: hf-baseline-gpu-smoke
+description: Qwen3-0.6B on GPU, 20 questions, rule-based scoring only.
+pipeline: hf-baseline
+data: [final/questions_1611.csv]
+limit: 20
+devices: "0"
+overrides:
+  model_name: Qwen/Qwen3-0.6B
+  use_gpu: true
+  batch_size: 8
+  max_new_tokens: 64

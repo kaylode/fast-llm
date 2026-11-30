@@ -68,6 +68,19 @@ false on an older driver, install a matching build (for example from
 
 ## Run
 
+Experiments are YAML files in [`configs/experiments/`](configs/experiments), validated on load
+(unknown keys are errors). Each one names the pipeline, data, settings that differ from the
+defaults, and judges:
+
+```bash
+uv run fastllm run configs/experiments/round2-gpu-routing-code.yaml            # benchmark, then each judge
+uv run fastllm run configs/experiments/round2-gpu.yaml --dry-run               # show the steps
+uv run fastllm run configs/experiments/round1-cpu.yaml --limit 10 --name smoke # quick check
+uv run fastllm run configs/experiments/round2-gpu.yaml --only judge            # (re)judge saved predictions
+```
+
+The underlying commands are also available directly:
+
 ```bash
 uv run fastllm pipelines
 
@@ -133,6 +146,7 @@ With rootless Podman and no subordinate UIDs, build with `--build-arg APP_UID=0`
 ```
 src/fastllm/
   cli.py, benchmark.py          `fastllm` command and run loop
+  experiment.py                 experiment configs (YAML + Pydantic) -> `fastllm run`
   paths.py                      every filesystem location (env-overridable)
   pipelines/
     round1_llamafile/           scored round-1 pipeline (config.py holds the submitted settings)
@@ -146,7 +160,9 @@ src/fastllm/
     tracking.py                 run directories, safe metadata, optional W&B
     metrics/                    exact match, math grader, SGLang judge, HF judge
   tools/python_exec.py          math Python tool (opt-in; resource-limited, not a sandbox)
+  tools/answer_format.py        map a computed value to its multiple-choice option
   data/load_data.py             question-set loaders
+configs/experiments/           one YAML file per experiment
 deploy/sglang-judge/            serve the judge model with SGLang (docker or udocker)
 scripts/download_llamafile.sh   llamafile 0.9.3 tools
 data/                           question sets
@@ -168,5 +184,6 @@ make test    # pytest
 make lint    # ruff
 ```
 
-See [TASK.md](TASK.md) for the task and
+See [docs/architecture.md](docs/architecture.md) for how the pieces fit together,
+[TASK.md](TASK.md) for the task and
 [PROVENANCE.md](PROVENANCE.md) for where every file came from and what was fixed.

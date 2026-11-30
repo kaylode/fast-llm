@@ -7,7 +7,6 @@
 | `src/fastllm/pipelines/common/convert_hf_to_gguf.py` | [llama.cpp](https://github.com/ggml-org/llama.cpp) `convert_hf_to_gguf.py` | MIT, © The ggml authors | Modified: `convert_hf_to_gguf()` entry point added; uses `gguf_vendored` |
 | `src/fastllm/pipelines/common/gguf_vendored/` | llama.cpp `gguf-py` | MIT, © The ggml authors (see `LICENSE` in that folder) | Renamed package; absolute `import gguf` made package-relative; CLI scripts removed |
 | `src/fastllm/evaluation/metrics/math_grader.py` | NVIDIA ([NeMo-Skills](https://github.com/NVIDIA/NeMo-Skills) math grader) | Apache-2.0, © 2025 NVIDIA Corporation | Header retained; modified for this project |
-| `src/fastllm/pipelines/hf_baseline/retrieval/embedding_retrieval.py` (`process_documents`, `sectionize_documents`, `sentencize`) | **Unknown.** The docstrings point to a clinical-report pre-processing notebook, probably via a Kaggle LLM Science Exam notebook | **Unknown** | Must be attributed or rewritten before release (see `docs/release-audit.md`) |
 
 The MIT licence of llama.cpp:
 

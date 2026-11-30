@@ -1,0 +1,19 @@
+# Round 2 with the post-competition features: model-based routing, the Python math tool,
+# and mapping the tool's computed value to the multiple-choice option ("B. 93").
+name: round2-gpu-routing-code
+description: Round 2 + model routing + Python math tool with multiple-choice matching.
+pipeline: round2-vllm
+data: [final/questions_1611.csv]
+devices: "0"
+allow_code_exec: true
+evaluate_routing: true
+overrides:
+  routing_mode: llm
+  use_python_code: true
+  match_choices: true
+  kv_cache_dtype: fp8_e5m2
+env:
+  VLLM_USE_V1: "0"
+judges:
+  - {model: "hf:google/gemma-3-4b-it", devices: "0"}
+  - {model: "hf:Qwen/Qwen2.5-7B-Instruct", devices: "0"}

@@ -29,6 +29,7 @@ dependencies = [
   "python-dotenv>=1.0",
   "math-verify[antlr4_13_2]>=0.7",
   "packaging>=23",
+  "pyyaml>=6",
 ]
 
 [project.optional-dependencies]
@@ -41,7 +42,7 @@ vllm = ["vllm==0.8.5.post1", "transformers==4.51.3", "gguf==0.17.1", "sentencepi
 # Hugging Face Transformers reference baseline.
 hf = ["torch>=2.4", "transformers>=4.51", "accelerate>=1.0", "sentencepiece>=0.2"]
 hf-quant = ["bitsandbytes>=0.45"]
-rag = ["bm25s>=0.2", "faiss-cpu>=1.11", "sentence-transformers>=3.0", "pyarrow>=16", "blingfire>=0.1.8"]
+rag = ["bm25s>=0.2", "faiss-cpu>=1.11", "sentence-transformers>=3.0", "pyarrow>=16"]
 # SGLang LLM-as-a-judge client (server runs separately; see deploy/sglang-judge).
 # sglang < 0.5.10 has published advisories. 0.5.10.x is the newest pure-Python release
 # (0.5.11+ ship only glibc >= 2.34 wheels); it needs a pre-release flash-attn-4.

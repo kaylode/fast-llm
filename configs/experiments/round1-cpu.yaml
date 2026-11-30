@@ -1,0 +1,18 @@
+# Round 1 as submitted (label routing, Python math tool, Qwen3-4B Q5_K_M, 2 llamafile servers),
+# scaled to an 8-thread machine. On a 16-core machine use "--threads 8 --threads-batch 8" per
+# server (2 servers x 8 = 16), or drop llamafile_flags to get the submitted 2 x 16.
+name: round1-cpu
+description: Round 1 Llamafile pipeline on CPU, as submitted apart from thread counts and timeout.
+pipeline: round1-llamafile
+data: [final/questions_1611.csv]
+devices: ""
+allow_code_exec: true            # the math tool was part of the submission
+overrides:
+  llamafile_flags: >-
+    --server --nobrowser --parallel 3 --threads-batch 4 --threads 4 --host localhost
+    --temp 1.0 -to 1800 -cb -c 8096 -b 2048 --verbose --flash-attn --mlock --gpu disable
+  request_timeout: 1800          # submitted 120 s assumes the 16-core competition machine
+  warmup_samples: 2              # start-up only, not timed
+judges:
+  - {model: "hf:google/gemma-3-4b-it", devices: "0"}
+  - {model: "hf:Qwen/Qwen2.5-7B-Instruct", devices: "0"}

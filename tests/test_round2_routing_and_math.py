@@ -100,3 +100,15 @@ def test_label_mode_reproduces_submission(model, monkeypatch):
     answers = model([dict(q) for q in QUESTIONS])
     assert [a["topic"] for a in answers] == ["history", "algebra", "history", "geography"]
     assert all(a["topic_source"] == "label" for a in answers)
+
+
+def test_math_tool_answers_multiple_choice_with_the_option(model, monkeypatch):
+    monkeypatch.setenv("FASTLLM_ALLOW_CODE_EXECUTION", "1")
+    monkeypatch.setattr(model.config.Routers.Math, "MATCH_CHOICES", True)
+    qs = [
+        {"questionID": 0, "question": "What is 2 + 2?\nChoose from list below: \n\tA. 3\n\tB. 4\n\tC. 5", "subject": "algebra"},
+        {"questionID": 1, "question": "What is 2 + 2 here?\nA. 7\nB. 8", "subject": "algebra"},  # no option equals 4
+    ]
+    answers = {a["questionID"]: a for a in model([dict(q) for q in qs])}
+    assert answers[0]["answer"] == "B. 4" and answers[0]["choice_matched"] is True
+    assert answers[1]["answer"] == "plain answer" and answers[1]["choice_matched"] is False  # fell back

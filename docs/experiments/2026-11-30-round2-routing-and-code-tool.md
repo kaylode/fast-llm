@@ -93,3 +93,30 @@ for r in r2-A-scored r2-B; do
     --judge hf:Qwen/Qwen2.5-7B-Instruct --judge-max-tokens 200 --evaluate-routing --name $r-judged
 done
 ```
+
+## Follow-up: multiple-choice matching for the math tool (run C)
+
+The code tool printed values ("Jane's mean score is: 93.0") where gold answers name the
+option ("B. 93"). `fastllm.tools.answer_format.match_choice` now maps the printed value to
+the single option it equals; with zero or several matches, the question falls back to the
+math prompt. Run C = B + matching, from `configs/experiments/round2-gpu-routing-code.yaml`
+(`fastllm run`), same machine and data.
+
+| | A: scored | B: routing + code | C: B + choice matching |
+|---|---|---|---|
+| Judged accuracy (gemma-3-4b-it) | 0.55 | 0.60 | 0.59 |
+| Judged accuracy (Qwen2.5-7B) | 0.57 | 0.56 | 0.56 |
+| Rule-based accuracy (algebra) | 0.20 (0.37) | 0.07 (0.03) | 0.12 (0.20) |
+| Inference time | 47 s | 128 s | 94 s |
+
+- **The mapping is accurate but rarely needed here:** 6 tool answers were mapped to an
+  option, and all 6 letters equal the gold letter; 2 had no unique match and fell back.
+  Most math questions in this dev set come from the open-ended algebra source, so few are
+  multiple choice.
+- **Rule-based scoring recovers:** algebra goes from 0.03 to 0.20, since answers now carry
+  the option string. Judged accuracy is unchanged within noise: the judges already
+  accepted correct values.
+- **Conclusion unchanged:** on this set, routing plus the tool doesn't beat the scored
+  settings and costs about 2× the time. The matching matters more for multiple-choice-heavy
+  sets such as `final/samples/questions_500s_*` (134 of 155 math questions there are
+  multiple choice).

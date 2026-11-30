@@ -5,8 +5,8 @@
 > the maintainer and the data stays in the repo for reproducible tests. Fixed since the
 > audit: **B3** (organiser material removed; `TASK.md` is our own summary), **S1** (SGLang
 > 0.5.10.post1, client and server image), **S2** (setuptools 84.2.1), **S3** (`vllm` extra
-> pinned to the tested stack), **S5** (CI). Still open: B4 (retrieval-code attribution),
-> S4 (rotate the HF token), S7 (gitleaks).
+> pinned to the tested stack), **S5** (CI). **B4** resolved: the unattributed
+> helpers were dead code and were deleted. Still open: S4 (rotate the HF token), S7 (gitleaks).
 >
 > **Dependency advisories after these changes** (`pip-audit` on the locked versions):
 >

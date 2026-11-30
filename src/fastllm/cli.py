@@ -1,6 +1,7 @@
 """``fastllm`` command line.
 
     fastllm pipelines
+    fastllm run configs/experiments/round2-gpu.yaml [--only benchmark|judge] [--dry-run]
     fastllm benchmark --pipeline round1-llamafile [--data final/questions_1611.csv] [--judge sglang]
     fastllm evaluate --predictions results/run/predictions.jsonl --data final/questions_1611.csv
 """
@@ -65,6 +66,13 @@ def main(argv=None) -> int:
                    help="let the math Python tool run model-generated code (see fastllm.tools.python_exec)")
     _add_eval_args(b)
 
+    r = sub.add_parser("run", help="run an experiment config (benchmark, then each judge)")
+    r.add_argument("config", help="experiment YAML, e.g. configs/experiments/round2-gpu.yaml")
+    r.add_argument("--only", choices=["benchmark", "judge"], help="run just one step")
+    r.add_argument("--name", help="override the run name from the config")
+    r.add_argument("--limit", type=int, help="override the number of questions (e.g. for a smoke test)")
+    r.add_argument("--dry-run", action="store_true", help="print the steps without running them")
+
     e = sub.add_parser("evaluate", help="score existing predictions (JSONL with questionID and answer)")
     e.add_argument("--predictions", required=True)
     e.add_argument("--elapsed", type=float, help="inference wall-clock seconds, for throughput metrics")
@@ -78,6 +86,11 @@ def main(argv=None) -> int:
         for name, (_, desc) in PIPELINES.items():
             print(f"{name:20s} {desc}")
         return 0
+
+    if args.command == "run":
+        from fastllm.experiment import run_experiment
+
+        return run_experiment(args.config, only=args.only, dry_run=args.dry_run, limit=args.limit, name=args.name)
 
     if args.command == "benchmark":
         from fastllm.benchmark import BenchmarkOptions, run_benchmark

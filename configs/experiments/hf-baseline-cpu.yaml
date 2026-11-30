@@ -1,0 +1,15 @@
+# HF Transformers baseline on CPU: the reference side of the round-1 measurement.
+name: hf-baseline-cpu
+description: Qwen3-4B with transformers.generate on CPU, batch 32, at most 100 new tokens.
+pipeline: hf-baseline
+data: [final/questions_1611.csv]
+devices: ""            # hide GPUs: CPU only
+threads: 8             # match the CPU threads round 1 gets (round1-cpu.yaml)
+overrides:
+  model_name: Qwen/Qwen3-4B
+  use_gpu: false
+  batch_size: 32
+  max_new_tokens: 100
+judges:
+  - {model: "hf:google/gemma-3-4b-it", devices: "0"}
+  - {model: "hf:Qwen/Qwen2.5-7B-Instruct", devices: "0"}

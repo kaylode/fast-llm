@@ -36,6 +36,7 @@ from fastllm.pipelines.common.llamacpp_client import chat_completion
 from fastllm.pipelines.common.llamafile_bin import ape_command, ensure_llamafile_on_path, llamafile_convert
 from fastllm.pipelines.round1_llamafile.config import ExperimentConfig, get_topic_router_config
 from fastllm.pipelines.round1_llamafile.math_tool import solve_math_question_using_code
+from fastllm.tools.answer_format import match_choice, parse_options
 from fastllm.tools.python_exec import code_execution_allowed
 
 _warned_code_exec = threading.Event()
@@ -120,6 +121,10 @@ def run_prompt(port: int, router_config, prompt: dict, model_name: str, max_ques
                 )
                 output_tokens += code_tokens or 0
                 answer.update({"python_code": python_code, "code_exec_error": code_exec_error, "stdout": math_answer})
+                if (code_exec_error is None and math_answer not in (None, "")
+                        and getattr(router_config, "MATCH_CHOICES", False) and parse_options(prompt["question"])):
+                    math_answer = match_choice(prompt["question"], math_answer)
+                    answer["choice_matched"] = math_answer is not None
                 if code_exec_error is None and math_answer not in (None, ""):
                     output_text = math_answer
             elif not _warned_code_exec.is_set():

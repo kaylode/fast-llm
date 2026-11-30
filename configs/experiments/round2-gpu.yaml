@@ -1,0 +1,14 @@
+# Round 2 as scored: Qwen3-4B Q4_K_M GGUF on vLLM, label routing, no Python tool.
+# Needs the `vllm` extra (tested: vLLM 0.8.5.post1) in its own environment.
+name: round2-gpu
+description: Round 2 vLLM pipeline as scored.
+pipeline: round2-vllm
+data: [final/questions_1611.csv]
+devices: "0"
+overrides:
+  kv_cache_dtype: fp8_e5m2       # A100 / Ampere lack fp8 E4M3; remove on Hopper/Ada (submitted: fp8)
+env:
+  VLLM_USE_V1: "0"               # vLLM < 0.9: the V1 engine rejects fp8 KV caches
+judges:
+  - {model: "hf:google/gemma-3-4b-it", devices: "0"}
+  - {model: "hf:Qwen/Qwen2.5-7B-Instruct", devices: "0"}

@@ -71,6 +71,8 @@ class ExperimentConfig:
             # otherwise math falls back to direct generation.
             USE_PYTHON_CODE = os.environ.get("FASTLLM_USE_PYTHON_CODE", "0") == "1"
             MAX_NEW_TOKENS_PYTHON = 384  # round-1 value; the code must fit or it is cut off
+            # Map the printed value to the multiple-choice option ("B. 93"); unmatched -> math prompt.
+            MATCH_CHOICES = os.environ.get("FASTLLM_MATCH_CHOICES", "1") == "1"
             # Submitted wording said "returning the final answer"; the tool reads stdout, so ask for print().
             PYTHON_SYSTEM_PROMPT = "You excel at math and coding. Please provide the python code to solve the math problem by solving it step by step and print the final answer. Import necessary Python libraries (only math, numpy and sympy)."
             PYTHON_PROMPT = "Solve this math question using Python code: {question}"

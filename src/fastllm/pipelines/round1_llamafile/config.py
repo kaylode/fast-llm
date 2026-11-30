@@ -104,6 +104,9 @@ class ExperimentConfig:
             # Scored setting. Execution additionally requires FASTLLM_ALLOW_CODE_EXECUTION=1;
             # without it math questions fall back to direct generation.
             USE_PYTHON_CODE = os.environ.get("FASTLLM_USE_PYTHON_CODE", "1") == "1"
+            # Post-competition option (off as submitted): map the printed value to the
+            # multiple-choice option ("B. 93"); unmatched -> direct generation.
+            MATCH_CHOICES = os.environ.get("FASTLLM_MATCH_CHOICES", "0") == "1"
             PYTHON_SYSTEM_PROMPT = "You excel at math and coding. Please provide the python code to solve the math problem by solving it step by step and print the final answer. Import necessary libraries (especially math, numpy and sympy)."
             PYTHON_PROMPT = "Solve this math question using Python code: {question}"
 
