@@ -1,11 +1,23 @@
 # Provenance
 
-This branch (`refactor-v2`) is an orphan branch: it shares no history with the
-competition branches, so the old history (and anything sensitive in it) does not
-come along. Its first commit, `b9ec002`, is an **unchanged snapshot** of the parts
-worth keeping. Later commits refactor that snapshot into the `src/fastllm` package.
+`main` was rebuilt on 2026-11-30 from a fresh, orphan history: it shares no commits
+with the competition branches, so the old history (and anything sensitive in it)
+is not part of it. Its first commit, `b9ec002`, is an **unchanged snapshot** of the
+parts worth keeping. Later commits refactor that snapshot into the `src/fastllm` package.
 
-The scored submissions are also tagged in the original history:
+Every competition branch was archived as a tag before it was deleted. Check one out
+with `git checkout archive/<name>`:
+
+| Tag | Branch head | Notes |
+|---|---|---|
+| `archive/main` | `43c43ae3` | old `main` (pre-refactor; its `run.py` was broken) |
+| `archive/submission` | `924e1825` | = `round1-final` |
+| `archive/vllm-khoi` | `813017d5` | = `round2-final` |
+| `archive/vllm-code` | `ff3f31b9` | last commit of the competition (later vLLM variant) |
+| `archive/refactor`, `archive/refactor_nhu`, `archive/nhu`, `archive/khoi` | | already merged into `vllm-code` |
+| `archive/fix-llamafile`, `archive/pace2` | | unmerged experiments |
+
+The scored submissions are tagged too:
 
 | Tag | Commit | What |
 |---|---|---|
