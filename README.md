@@ -36,10 +36,11 @@ It contains:
 |---|---|---|
 | Inference time | 3,421 s | **2,100 s (−39%)** |
 | Output tokens/s | 0.63 | **8.6 (13.5×)** |
-| Judged accuracy | 0.42 | **0.61** |
+| Judged accuracy (Qwen2.5-7B / gemma-3-4b judges) | 0.42 / 0.41 | **0.61 / 0.59** |
 
 **Round 2 (vLLM, A100):** 100 questions in 47 s at 170 output tokens/s, judged accuracy
-0.57. Model routing + the Python math tool gave 0.56 in 128 s, so both stay opt-in
+0.57 / 0.55. Model routing + the Python math tool gave 0.56 / 0.60 in 128 s. The judges
+disagree on the direction, the time cost is clear, so both stay opt-in
 ([details](docs/experiments/2026-11-30-round2-routing-and-code-tool.md)).
 
 Re-run with `make measure-round1`. Numbers vary with hardware and load.
@@ -102,6 +103,25 @@ results/<run>/
 ```
 
 Add `--wandb` to mirror the metrics to Weights & Biases.
+
+## Docker
+
+One image per round. Both download the model on first run into the `/cache` volume and
+write results to `/work/results`:
+
+```bash
+make docker-round1        # CPU image: python:3.12-slim + CPU torch + llamafile 0.9.3
+docker run --rm -v fastllm-cache:/cache -v "$PWD/results:/work/results" fastllm-round1
+
+make docker-round2        # GPU image: vllm/vllm-openai:v0.8.5.post1 (needs NVIDIA driver >= 550)
+docker run --rm --gpus all -v fastllm-cache:/cache -v "$PWD/results:/work/results" \
+    -e FASTLLM_KV_CACHE_DTYPE=fp8_e5m2 fastllm-round2     # fp8_e5m2 only on Ampere (A100 etc.)
+```
+
+Any `fastllm` arguments replace the default command, e.g.
+`docker run ... fastllm-round1 benchmark --pipeline round1-llamafile --limit 20 --allow-code-exec`.
+Pass `-e FASTLLM_LLAMAFILE_FLAGS=...` to match round 1's thread counts to your CPU.
+With rootless Podman and no subordinate UIDs, build with `--build-arg APP_UID=0`.
 
 ## Layout
 

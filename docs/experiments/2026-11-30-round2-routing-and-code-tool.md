@@ -3,8 +3,10 @@
 **Question:** does routing with the model and adding the Python math tool improve
 the round-2 (vLLM) pipeline over the settings that were scored in the competition?
 
-**Answer on this run:** no. Judged accuracy is unchanged (0.57 → 0.56), and inference
-takes 2.7× longer because of the extra classification and code-generation passes.
+**Answer on this run:** no clear accuracy effect, at 2.7× the inference time. The two
+judges disagree on the direction (Qwen2.5-7B: 0.57 → 0.56; gemma-3-4b-it: 0.55 → 0.60),
+which is within noise for 100 questions. The extra time comes from the classification
+and code-generation passes.
 
 ## Setup
 
@@ -25,7 +27,8 @@ Shared settings:
 
 | | A: scored | B: llm routing + code |
 |---|---|---|
-| **Judged accuracy** | **0.57** | **0.56** |
+| **Judged accuracy (Qwen2.5-7B-Instruct)** | **0.57** | **0.56** |
+| **Judged accuracy (gemma-3-4b-it, the team's judge model)** | **0.55** | **0.60** |
 | algebra / geography / history | 0.80 / 0.53 / 0.33 | 0.77 / 0.53 / 0.33 |
 | general / science | 1.00 / 0.40 | 1.00 / 0.40 |
 | Rule-based accuracy (exact match + math-verify) | 0.20 | 0.07 |
@@ -49,8 +52,9 @@ Where the differences come from:
 ## Caveats
 
 - 100 questions and one run each: differences of 1–3 points are noise.
-- The judge is from the same model family as the answering model (gemma-3-4b-it,
-  the team's original judge, is gated and no HF login was available).
+- Two judges were used: Qwen2.5-7B-Instruct (same family as the answering model), and,
+  after access was granted, gemma-3-4b-it (the team's judge model). Both run through the HF
+  judge prompt, not the team's SGLang structured judge.
 - **Not the competition environment:**
   - The A100 lacks fp8 E4M3, so the KV cache is `fp8_e5m2`, not the submitted `fp8`.
   - vLLM 0.8.5's V1 engine rejects fp8 KV caches, hence V0. The team used a newer vLLM.

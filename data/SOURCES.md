@@ -1,35 +1,38 @@
 # Dataset sources and licensing status
 
-The files in `data/` were collected from public sources or built by the team during
-the competition. **Before any public release, check each source's licence.** Files
-marked *unverified* must not be published until that check is done.
+Audited 2026-11-30 (licences as declared on Hugging Face / Kaggle; see `docs/release-audit.md`).
+**Do not publish this folder as is.** Several files contain non-commercial, no-derivatives,
+unlicensed or competition-only material, and the team-built sets mix them together.
 
 ## Files committed here
 
-| Path | What it is | Origin | Licence status |
-|---|---|---|---|
-| `final/qualification/questions_*.csv`, `final/questions_*.csv` | Dev question sets built for round 1 (dated 01–08 Nov); the second set duplicates the first | Team-built from the sources below | unverified (derived) |
-| `final/questions_1611.csv` | Dev question set dated 16 Nov | Team-built | unverified (derived) |
-| `final/pre_final_benchmark/sampled_*_data.csv` | Per-topic samples (math, geography, history, science, general, Chinese) used before the final | Team-built | unverified (derived) |
-| `final/samples/questions_{100,500}s_2211_<seed>.csv` | 100- and 500-question samples with fixed seeds, made 22 Nov | Team-built | unverified (derived) |
-| `all_questions.csv` (22 MB) | Pooled question set | Team-built | unverified (derived) |
-| `sample/sample_questions.xlsx`, `sample/sample_data.csv` | Competition-provided sample questions | Organiser (Huawei) | **check competition terms** |
-| `geography/geographydata_100000_expanded.csv` | Geography Q&A | Kaggle `haradibots/geography-question-answer-data-100000-expanded-csv` | unverified |
-| `sat_history/sat_world_and_us_history.csv` | SAT history Q&A | Kaggle `trainingdatapro/sat-history-questions-and-answers` | unverified |
-| `simpleqa/simpleqa_verified.csv` | SimpleQA Verified | HF `google/simpleqa-verified` | unverified |
-| `llm-science/{train,test,sample_submission}.csv` | Kaggle LLM Science Exam | Kaggle competition data | **competition data, likely not redistributable** |
-| `wikidump/download.sh` | Script only; downloads a Wikipedia dump | Wikipedia (CC BY-SA) | script is fine |
+| Path | What it is | Origin | Licence | Publishable? |
+|---|---|---|---|---|
+| `sample/sample_questions.xlsx` | Competition sample questions | Huawei (organiser) | competition terms | **No** (organiser's material) |
+| `sample/sample_data.csv` | 29 multiple-choice science questions | Kaggle *LLM Science Exam* | Kaggle competition rules | **No** |
+| `llm-science/*.csv` | Kaggle *LLM Science Exam* | Kaggle competition | Kaggle competition rules | **No** |
+| `sat_history/sat_world_and_us_history.csv` | SAT history Q&A | Kaggle `trainingdatapro/sat-history-questions-and-answers` | CC BY-NC-ND 4.0 | **No derivatives**; verbatim non-commercial redistribution only, with attribution |
+| `geography/geographydata_100000_expanded.csv` | Geography Q&A | Kaggle `haradibots/geography-question-answer-data-100000-expanded-csv` | none declared | **No** (unknown) |
+| `simpleqa/simpleqa_verified.csv` | SimpleQA Verified | HF `google/simpleqa-verified` | MIT | Yes, with notice |
+| `final/pre_final_benchmark/sampled_chinese_data.csv` | Chinese QA sample | CMRC 2018 (`hfl/cmrc2018`) | CC BY-SA 4.0 | Yes, with attribution, under CC BY-SA |
+| `final/pre_final_benchmark/sampled_*` (others), `final/questions_*.csv`, `final/qualification/*` | Team-built dev sets | mix incl. SAT history, Kaggle geography, LLM Science Exam, Math-algebra | most restrictive of the mix | **No** |
+| `final/samples/*`, `all_questions.csv` | Team-built pools/samples | mix incl. GeoRAG-QA (NC), PopQA, General-Knowledge (no licence), SAT history (ND) | most restrictive of the mix | **No** |
+| `wikidump/download.sh` | Script only | Wikipedia (CC BY-SA) | — | Yes |
 
 ## Loaded at run time from the Hugging Face Hub (not committed)
 
-`src/fastllm/data/load_data.py` also downloads:
-`cais/mmlu`, `datafreak/Math-algebra`, `nielsprovos/world-history-1500-qa`,
-`vincentkoc/tiny_qa_benchmark`, `GeoGPT-Research-Project/GeoRAG-QA`, `akariasai/PopQA`,
-`squad`, `MuskumPillerum/General-Knowledge`, `cmrc2018`, `YeungNLP/firefly-train-1.1M`,
-`OpenStellarTeam/Chinese-SimpleQA`.
+| Dataset | Declared licence |
+|---|---|
+| `cais/mmlu` | MIT |
+| `google/simpleqa-verified` | MIT |
+| `vincentkoc/tiny_qa_benchmark` | Apache-2.0 |
+| `nielsprovos/world-history-1500-qa` | CC BY-SA 4.0 |
+| `squad` (`rajpurkar/squad`) | CC BY-SA 4.0 |
+| `cmrc2018` (`hfl/cmrc2018`) | CC BY-SA 4.0 |
+| `GeoGPT-Research-Project/GeoRAG-QA` | CC BY-NC 4.0 |
+| `OpenStellarTeam/Chinese-SimpleQA` | CC BY-NC-SA 4.0 |
+| `datafreak/Math-algebra`, `akariasai/PopQA`, `MuskumPillerum/General-Knowledge`, `YeungNLP/firefly-train-1.1M` | none declared on HF |
 
-To rebuild the pooled set from these sources:
-
-```
-uv run --extra datasets python -c "from fastllm.data import load_questions; print(len(load_questions('all')))"
-```
+The loaders in `src/fastllm/data/load_data.py` download these on demand
+(`uv run --extra datasets python -c "from fastllm.data import load_questions; load_questions('all')"`),
+so users fetch them under each source's own terms.

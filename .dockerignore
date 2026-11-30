@@ -1,0 +1,12 @@
+# Never send secrets or local state to the build context
+.env
+**/.env
+.git
+.venv
+**/__pycache__
+results/
+logs/
+*.gguf
+*.llamafile
+.pytest_cache
+.ruff_cache

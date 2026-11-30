@@ -16,7 +16,11 @@ tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
 url="https://github.com/mozilla-ai/llamafile/releases/download/$VERSION/llamafile-$VERSION.zip"
 echo "Downloading $url"
-curl -fL --retry 3 -o "$tmp/llamafile.zip" "$url"
+if command -v curl >/dev/null 2>&1; then
+  curl -fL --retry 3 -o "$tmp/llamafile.zip" "$url"
+else  # e.g. slim container images
+  python3 -c "import sys, urllib.request; urllib.request.urlretrieve(sys.argv[1], sys.argv[2])" "$url" "$tmp/llamafile.zip"
+fi
 python3 -c "import sys, zipfile; zipfile.ZipFile(sys.argv[1]).extractall(sys.argv[2])" "$tmp/llamafile.zip" "$tmp"
 mkdir -p "$(dirname "$DEST")"
 rm -rf "$DEST"

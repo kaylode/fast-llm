@@ -12,7 +12,8 @@ make measure-round1            # = scripts/measure_round1_cpu.sh; options in the
 
 | | HF Transformers baseline | Round 1: Llamafile pipeline |
 |---|---|---|
-| **Judged accuracy** | 0.42 | **0.61** |
+| **Judged accuracy (Qwen2.5-7B-Instruct)** | 0.42 | **0.61** |
+| **Judged accuracy (gemma-3-4b-it)** | 0.41 | **0.59** |
 | algebra / geography / history | 0.40 / 0.53 / 0.23 | 0.87 / 0.53 / 0.37 |
 | **Inference time, 100 questions** | 3,421 s | **2,100 s** |
 | **Output tokens/s** | 0.63 | **8.6** |
@@ -48,8 +49,8 @@ Shared settings:
 - Hardware: Intel Xeon Silver 4309Y, **8 usable logical CPUs** (4 cores with HT) on a
   shared 32-CPU host, load average 32–51 throughout. GPU hidden (`CUDA_VISIBLE_DEVICES=""`,
   `--gpu disable`).
-- Judge: `Qwen/Qwen2.5-7B-Instruct` (HF, on GPU, after inference). gemma-3-4b-it, the
-  team's original judge, needs access approval on Hugging Face.
+- Judges: `Qwen/Qwen2.5-7B-Instruct` and `google/gemma-3-4b-it` (the team's judge model),
+  both through the HF judge prompt on GPU, after inference. The two agree within 2 points.
 
 Round-1 deviations from the submission, all because this machine is far smaller than
 the 16-core competition host:
@@ -63,7 +64,7 @@ the 16-core competition host:
 - The host was shared and heavily loaded, so absolute times are noisy. Re-runs will
   differ; the ratios are more stable than the seconds.
 - One run per pipeline; 100 questions.
-- The judge belongs to the same model family as the answering model.
+- The Qwen judge is from the same model family as the answering model; Gemma is not, and agrees.
 - Expect much better absolute numbers on a dedicated 16-core machine (the competition
   setting). Set `THREADS=16` (or leave the default `$(nproc)`).
 
