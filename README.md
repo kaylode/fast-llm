@@ -1,4 +1,4 @@
-# FastLLM
+# FastLLM: LLM Efficiency Benchmark
 
 **How fast can a 4B-parameter model answer questions on a plain CPU, and how much faster on a
 GPU, without getting dumber?** That was the question we spent a hackathon on, and this
@@ -6,8 +6,8 @@ repository is where we answer it properly.
 
 We are team **Attention, please**:
 
-- **Minh-Khoi Pham** ([@kaylode](https://github.com/kaylode))
 - **Thang-Long Nguyen-Ho** ([@nhtlongcs](https://github.com/nhtlongcs))
+- **Minh-Khoi Pham** ([@kaylode](https://github.com/kaylode))
 - **Thao-Nhu Nguyen**
 
 We built FastLLM for an LLM-inference hackathon in Ireland (November 2025). Like most hackathon
@@ -111,20 +111,7 @@ flowchart TB
   falls back to the normal math prompt.
 - **Each backend is an optional extra.** vLLM pins older versions of torch and transformers,
   so we resolve it on its own and pin it to the exact stack we ran end to end.
-- **The defaults are what we submitted.** New ideas stay opt-in until a measured comparison
-  says they help.
 
-**What we found along the way.** Going back over our competition code was humbling. We found:
-- throughput was computed from words, not tokens;
-- our API keys were being copied into experiment logs;
-- the routing metric marked most questions as correctly routed no matter what we predicted;
-- answers could silently shift onto the wrong questions;
-- model-written code ran with no isolation at all;
-- our baseline could not even be imported.
-
-All of these are fixed now, each with a regression test. Running everything for real taught us
-the rest: library-version mismatches, hardware limits (Ampere GPUs have no fp8 E4M3), and Qwen3's
-thinking tokens quietly breaking constrained-choice routing.
 
 ## Results
 
