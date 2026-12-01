@@ -4,8 +4,14 @@
 Llamafile, a GPU pipeline built on vLLM, and an evaluation framework that tells you
 whether an optimisation actually helped.**
 
-FastLLM began as our team's entry to an LLM-inference hackathon (Ireland, November 2025)
-and was then rebuilt into a reproducible framework. Each experiment is a config file, and
+FastLLM began as the entry of team **Attention, please** to an LLM-inference hackathon
+(Ireland, November 2025):
+
+- **Minh-Khoi Pham** ([@kaylode](https://github.com/kaylode))
+- **Thang-Long Nguyen-Ho** ([@nhtlongcs](https://github.com/nhtlongcs))
+- **Thao-Nhu Nguyen**
+
+It was then rebuilt into a reproducible framework: each experiment is a config file, and
 each speed or accuracy claim comes from a run you can repeat.
 
 ## The task
@@ -49,6 +55,18 @@ flowchart LR
     art -->|one process per judge| judged[("results/&lt;run&gt;-judged-&lt;judge&gt;/")]
 ```
 
+*Figure 1. How a run flows.*
+- **Experiments are YAML files validated with Pydantic**, so a typo is an error, not a
+  silently ignored setting. The effective config is saved with every run.
+- **Every pipeline has the same interface:** `{questionID, question}` in,
+  `{questionID, answer, num_output_tokens, …}` out. This is the competition's
+  `loadPipeline()` contract, so the pipelines are interchangeable, and predictions made
+  elsewhere can be scored the same way.
+- **The benchmark and each judge run in separate processes**, so a judge starts with a free
+  GPU and can use a different Python environment.
+- **Answers are matched to questions by ID**, and missing or failed answers are counted.
+- **Throughput comes only from real backend token counts.**
+
 ```mermaid
 flowchart TB
     q[questions] --> route{"routing<br/>label · rules · llm"}
@@ -66,19 +84,19 @@ flowchart TB
     gen --> ans
 ```
 
-### Design choices
-
-| Choice | Why |
-|---|---|
-| **One pipeline interface:** a list of `{questionID, question}` in, a list of `{questionID, answer, num_output_tokens, …}` out | It keeps the competition's `loadPipeline()` contract, so the CPU, GPU and baseline pipelines are interchangeable and any external predictions can be scored the same way. |
-| **Backends behind optional extras;** vLLM resolved separately from the rest | vLLM pins old torch/transformers; isolating it lets the CPU and HF stacks stay current. The `vllm` extra is pinned to the exact stack that ran end to end. |
-| **Experiments as YAML + Pydantic,** unknown keys rejected | Each experiment is a reviewable file and typos fail loudly. Typed overrides replace scattered environment variables, and the effective config is saved with each run. |
-| **Benchmark and each judge in separate processes** | Judges start with a free GPU and can run in a different Python environment from inference. |
-| **Answers matched to questions by ID,** never by position | The original evaluator `zip`-ed sorted lists: one missing answer shifted every later answer. Missing, duplicate and failed predictions are now counted and score 0. |
-| **Tokens/s only from backend token counts** | The original logger counted words (`str.split()`), which is meaningless for Chinese. Word counts are kept under their own name. |
-| **Rule-based routing** next to model routing | Only three prompts really differ (math, Chinese, other), so text rules get 97–99% of questions to the right prompt with no extra generation pass (model routing: 88%). |
-| **Deterministic multiple-choice mapping** for the math tool | The tool prints values but gold answers name options. Mapping only on a *unique* numeric match keeps it precise (42/43 correct) and falls back otherwise. |
-| **Defaults = the submitted settings;** post-competition features opt-in | Historical results stay reproducible, and new ideas must beat them in a measured comparison before becoming defaults. |
+*Figure 2. Inside a pipeline.*
+- **Routing has three modes:**
+  - `label`, as submitted;
+  - `llm`, where the model classifies the topic;
+  - `rules`: only three prompts really differ (math, Chinese, other), so text rules send
+    97–99% of questions to the right prompt with no extra generation pass. Model routing
+    manages 88%.
+- **The math tool's result is mapped to an option only on a unique numeric match**, which
+  keeps it precise (42 of 43 correct); otherwise the question falls back to the math prompt.
+- **Each backend is an optional dependency extra.** vLLM pins older torch/transformers, so it
+  is resolved separately and pinned to the stack that ran end to end.
+- **Defaults are the submitted settings.** New features stay opt-in until a measured
+  comparison shows they help.
 
 **Engineering highlights.** Auditing and re-running the competition code turned up real
 defects, each now fixed and covered by a regression test:
@@ -94,20 +112,34 @@ limits (no fp8 E4M3 on Ampere), and Qwen3's thinking tokens breaking constrained
 
 ## Results
 
-Re-measured on shared hardware; numbers vary with machine and load. Full write-ups are in
+The same 100 dev questions, Qwen3-4B, as submitted. Re-measured on shared machines, so
+absolute numbers vary with hardware and load. Full write-ups are in
 [docs/experiments/](docs/experiments).
 
-| Round 1: CPU, Qwen3-4B, 100 questions | HF Transformers baseline | Llamafile pipeline |
-|---|---|---|
-| Inference time | 3,421 s | **2,100 s (−39%)** |
-| Output tokens/s | 0.63 | **8.6 (13.5×)** |
-| Judged accuracy (gemma-3-4b / Qwen2.5-7B judges) | 0.41 / 0.42 | **0.59 / 0.61** |
+| | HF Transformers baseline | Round 1: Llamafile | Round 2: vLLM |
+|---|---|---|---|
+| Hardware | CPU, 8 threads (Xeon Silver 4309Y) | CPU, 8 threads (same) | 1 × A100 80 GB |
+| Weights | fp32 HF checkpoint | GGUF Q5_K_M | GGUF Q4_K_M, fp8 KV cache |
+| Serving | `generate`, static batches of 32 | 2 servers × 3 slots, continuous batching | vLLM, continuous batching, prefix caching |
+| **Inference time, 100 questions** | 3,421 s | 2,100 s | **47 s** |
+| Speed-up vs baseline | 1× | 1.6× | **72×** |
+| Mean time per question | 34.2 s | 21.0 s | **0.47 s** |
+| Throughput (questions/s) | 0.03 | 0.05 | **2.12** |
+| **Output tokens/s** | 0.6 | 8.6 | **170** |
+| Output tokens, mean (median) per answer | 21.7 (9) | 179.9 (34) | 80.3 (34) |
+| **Judged accuracy**, gemma-3-4b / Qwen2.5-7B judges | 0.41 / 0.42 | **0.59 / 0.61** | 0.55 / 0.57 |
+| Algebra (gemma / Qwen) | 0.40 / 0.40 | **0.73 / 0.87** | 0.70 / 0.80 |
+| Geography (gemma / Qwen) | 0.57 / 0.53 | **0.60** / 0.53 | 0.53 / 0.53 |
+| History (gemma / Qwen) | 0.23 / 0.23 | **0.43 / 0.37** | 0.40 / 0.33 |
+| Exact-match + math-grader accuracy | **0.22** | 0.18 | 0.20 |
+| Failed or missing answers | 0 | 0 | 0 |
 
-- **Round 2** (vLLM, one A100) answers 100 questions in **47 s at 170 output tokens/s**.
-- **Post-competition variants:** routing plus the math tool, choice mapping, and rule-based
-  routing were compared on 1,000 questions with two judges. None beat the submitted settings
-  significantly (best: +1.8 points, p = 0.12), and all cost 2–3× the time. So the defaults stay
-  as submitted, with the evidence recorded.
+- **Round 1 beats the baseline on both axes.** It is 1.6× faster end to end while writing
+  8× more (step-by-step math plus Python), and gains about 18 points of judged accuracy.
+- **Round 2 is 45× faster than round 1** at similar accuracy. It answers more concisely and
+  has no Python tool (as submitted).
+- **Strict-match scoring under-rates step-by-step answers**, so the judged accuracy is the
+  meaningful one.
 
 ## Reproduce
 

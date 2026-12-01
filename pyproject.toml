@@ -8,9 +8,11 @@ version = "0.2.0.dev0"
 description = "Hardware-aware LLM inference and evaluation, from the Huawei Fast-LLM Hackathon 2025 submissions"
 readme = "README.md"
 requires-python = ">=3.12"
+# Team "Attention, please"
 authors = [
   { name = "Minh-Khoi Pham" },
   { name = "Thang-Long Nguyen-Ho" },
+  { name = "Thao-Nhu Nguyen" },
 ]
 classifiers = [
   "Programming Language :: Python :: 3",
