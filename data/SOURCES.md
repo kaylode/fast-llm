@@ -13,7 +13,7 @@ unlicensed or competition-only material, and the team-built sets mix them togeth
 | `sat_history/sat_world_and_us_history.csv` | SAT history Q&A | Kaggle `trainingdatapro/sat-history-questions-and-answers` | CC BY-NC-ND 4.0 | **No derivatives**; verbatim non-commercial redistribution only, with attribution |
 | `geography/geographydata_100000_expanded.csv` | Geography Q&A | Kaggle `haradibots/geography-question-answer-data-100000-expanded-csv` | none declared | **No** (unknown) |
 | `simpleqa/simpleqa_verified.csv` | SimpleQA Verified | HF `google/simpleqa-verified` | MIT | Yes, with notice |
-| `final/pre_final_benchmark/sampled_chinese_data.csv` | Chinese QA sample | CMRC 2018 (`hfl/cmrc2018`) | CC BY-SA 4.0 | Yes, with attribution, under CC BY-SA |
+| `final/pre_final_benchmark/sampled_chinese_data.csv` | Chinese QA sample (**questions without their passages**: CMRC is reading comprehension, so many are unanswerable as stored; every pipeline scores 0.10–0.21) | CMRC 2018 (`hfl/cmrc2018`) | CC BY-SA 4.0 | Yes, with attribution, under CC BY-SA |
 | `final/pre_final_benchmark/sampled_*` (others), `final/questions_*.csv`, `final/qualification/*` | Team-built dev sets | mix incl. SAT history, Kaggle geography, LLM Science Exam, Math-algebra | most restrictive of the mix | **No** |
 | `final/samples/*`, `all_questions.csv` | Team-built pools/samples | mix incl. GeoRAG-QA (NC), PopQA, General-Knowledge (no licence), SAT history (ND) | most restrictive of the mix | **No** |
 | `wikidump/download.sh` | Script only | Wikipedia (CC BY-SA) | — | Yes |

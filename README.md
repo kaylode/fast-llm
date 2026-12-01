@@ -45,6 +45,10 @@ disagree on the direction, the time cost is clear, so both stay opt-in
 On a multiple-choice-heavy 500-question set, adding choice matching to the tool gave
 0.546 / 0.518 vs 0.528 / 0.498 for the scored settings, but at 3.1× the time and not
 statistically significant ([details](docs/experiments/2026-11-30-round2-mc500.md)).
+A rule-based router (no model call; 97–99% of questions get the right prompt, vs 88% for model
+routing) cuts that overhead by a third, but pooled over 1,000 questions accuracy is unchanged
+(0.497 vs 0.495), so the submitted settings remain the default
+([details](docs/experiments/2026-12-01-round2-rule-routing.md)).
 
 Re-run with `make measure-round1`. Numbers vary with hardware and load.
 
