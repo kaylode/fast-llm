@@ -1,25 +1,22 @@
 # Data
 
-We sampled the questions from these source to build our local development set
+- **`public/fastllm-bench-100.csv`** is the default benchmark: 100 questions from MIT- and
+  Apache-licensed sources. See [public/README.md](public/README.md).
+- **[SOURCES.md](SOURCES.md)** lists every dataset we used during the competition, its
+  origin and its licence.
 
-Math:
-- `cais/mmlu`: `[elementary_mathematics','high_school_mathematics]`
-- `datafreak/Math-algebra`
+Rebuild the default benchmark (deterministic):
 
-Geography:
-- `cais/mmlu`: `high_school_geography`
-- `https://www.kaggle.com/datasets/haradibots/geography-question-answer-data-100000-expanded-csv`
-- `https://huggingface.co/datasets/google/simpleqa-verified`: `[Geography]`
-- `cais/mmlu`: `[high_school_geography]`
-
-History:
-- `nielsprovos/world-history-1500-qa`
-- `https://huggingface.co/datasets/google/simpleqa-verified`: `[History]`
-- `https://www.kaggle.com/datasets/trainingdatapro/sat-history-questions-and-answers`
-- `cais/mmlu`: `['high_school_european_history', 'prehistory']`
-
-## Download data
-
+```bash
+uv run --with datasets python scripts/build_public_benchmark.py
 ```
-HF_HUB_OFFLINE=0 TRANSFORMERS_OFFLINE=0 PYTHONPATH=. python fastllm_evaluation/dataloader/load_data.py
+
+Rebuild the larger question pool from its public sources (each under its own terms; some
+sources must be downloaded from Kaggle by hand first):
+
+```bash
+uv run --extra datasets python -c "from fastllm.data import load_questions; print(len(load_questions('all')))"
 ```
+
+Point `FASTLLM_DATA_DIR` at another directory to use your own question files (CSV or XLSX
+with `question` and `answer` columns, optionally `topic` / `subject`).
