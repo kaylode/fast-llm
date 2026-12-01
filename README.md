@@ -1,45 +1,58 @@
 # FastLLM
 
-**Fast, measurable LLM question answering on small models: a CPU pipeline built on
-Llamafile, a GPU pipeline built on vLLM, and an evaluation framework that tells you
-whether an optimisation actually helped.**
+**How fast can a 4B-parameter model answer questions on a plain CPU, and how much faster on a
+GPU, without getting dumber?** That was the question we spent a hackathon on, and this
+repository is where we answer it properly.
 
-FastLLM began as the entry of team **Attention, please** to an LLM-inference hackathon
-(Ireland, November 2025):
+We are team **Attention, please**:
 
 - **Minh-Khoi Pham** ([@kaylode](https://github.com/kaylode))
 - **Thang-Long Nguyen-Ho** ([@nhtlongcs](https://github.com/nhtlongcs))
 - **Thao-Nhu Nguyen**
 
-It was then rebuilt into a reproducible framework: each experiment is a config file, and
-each speed or accuracy claim comes from a run you can repeat.
+We built FastLLM for an LLM-inference hackathon in Ireland (November 2025). Like most hackathon
+code, ours worked on the night and was hard to trust afterwards. So we went back and rebuilt it.
+Every experiment is now a config file, every number in this README comes from a run you can
+repeat, and we fixed the measurement bugs that had been flattering our old results.
 
 ## The task
 
-Answer single-turn questions on **algebra, geography, history and Chinese** as fast as
-possible without losing accuracy. The score was 60% LLM-as-a-judge accuracy and 40%
-end-to-end latency. Only small open models (Qwen3 ≤ 4B, Gemma 3 ≤ 4B) were allowed, with
-no internet at evaluation time. Round 1 ran on a 16-core CPU, round 2 on a GPU.
-More in [docs/task.md](docs/task.md).
+We had to answer single-turn questions on **algebra, geography, history and Chinese** as fast
+as possible, without giving up accuracy. Submissions were scored 60% on LLM-as-a-judge accuracy
+and 40% on end-to-end latency. Only small open models were allowed (Qwen3 and Gemma 3, up to
+4B), and there was no internet at evaluation time. Round 1 ran on a 16-core CPU, round 2 on a GPU.
+The longer version is in [docs/task.md](docs/task.md).
 
-## Skills demonstrated
+## What we worked on
 
-- **LLM inference optimisation.** Quantisation (HF → GGUF → Q4/Q5_K_M), multi-instance
-  serving with continuous batching on CPU (Llamafile / llama.cpp), and a GPU engine on vLLM
-  with an fp8 KV cache, prefix caching and chunked prefill. The Transformers baseline adds
-  options for static KV cache, speculative decoding, `torch.compile` and bitsandbytes.
-- **LLM orchestration.** Topic routing in three modes (dataset labels, model classification,
-  zero-cost text rules), topic-specific prompting, and a tool-augmented math path: the model
-  writes Python, which runs, and the result is mapped back to the multiple-choice option.
-- **Evaluation design.** A structured, constrained-decoding LLM judge on SGLang, an HF judge,
-  math-verify grading, throughput from real token counts, ID-based answer alignment, and
-  paired significance tests between configurations.
-- **Software engineering.** A typed `src/` package with a single CLI, Pydantic-validated
-  experiment configs, 88 tests, CI, locked dependencies (uv) with conflicting backend
-  stacks resolved separately, and one Docker image per round.
-- **Safety and reproducibility.** Model-written code runs only on explicit opt-in, in an
-  isolated, resource-limited subprocess. Run metadata never records secrets. Every run saves
-  its config, environment (git commit, packages, hardware, load) and raw predictions.
+- **Making small models fast.**
+  - On CPU, we quantised Qwen3-4B to GGUF (Q5_K_M) and served it with two Llamafile servers
+    using continuous batching.
+  - On GPU, we moved to vLLM with a Q4_K_M model, an fp8 KV cache, prefix caching and chunked
+    prefill.
+  - Our Hugging Face baseline lets us switch on static KV caching, speculative decoding,
+    `torch.compile` and bitsandbytes, so we could see what each one bought us.
+- **Orchestrating the model, not just calling it.**
+  - We route each question to a topic-specific prompt, in one of three ways: by its dataset
+    label, by asking the model, or with cheap text rules.
+  - For math, the model can write Python. We run that code and map the printed result back
+    to the right multiple-choice option.
+- **Measuring honestly.**
+  - We built a structured LLM judge on SGLang using constrained decoding, alongside an HF
+    judge and math-verify grading.
+  - We count real tokens (not words), match answers to questions by ID, and compare
+    configurations with paired significance tests instead of eyeballing one number.
+- **Engineering it properly.**
+  - A typed `src/` package with one CLI, with experiments as Pydantic-validated YAML.
+  - 88 tests and CI.
+  - Locked dependencies (uv), with the conflicting GPU and CPU stacks resolved separately.
+  - One Docker image per round.
+- **Keeping it safe and reproducible.**
+  - Model-written code only runs when we explicitly allow it, in an isolated,
+    resource-limited subprocess.
+  - Run logs never record secrets.
+  - Every run saves its config, its environment (git commit, packages, hardware, machine
+    load) and the raw predictions.
 
 ## Architecture
 
@@ -55,17 +68,19 @@ flowchart LR
     art -->|one process per judge| judged[("results/&lt;run&gt;-judged-&lt;judge&gt;/")]
 ```
 
-*Figure 1. How a run flows.*
-- **Experiments are YAML files validated with Pydantic**, so a typo is an error, not a
-  silently ignored setting. The effective config is saved with every run.
-- **Every pipeline has the same interface:** `{questionID, question}` in,
-  `{questionID, answer, num_output_tokens, …}` out. This is the competition's
-  `loadPipeline()` contract, so the pipelines are interchangeable, and predictions made
-  elsewhere can be scored the same way.
-- **The benchmark and each judge run in separate processes**, so a judge starts with a free
-  GPU and can use a different Python environment.
-- **Answers are matched to questions by ID**, and missing or failed answers are counted.
-- **Throughput comes only from real backend token counts.**
+*Figure 1. What happens when we run an experiment.*
+- **An experiment is a YAML file, and we validate it before anything runs.** A typo fails
+  immediately instead of being quietly ignored, and the config actually used is saved next
+  to the results.
+- **Every pipeline speaks the same language:** `{questionID, question}` in,
+  `{questionID, answer, num_output_tokens, …}` out. That's the `loadPipeline()` contract
+  from the competition. We kept it, so the CPU, GPU and baseline pipelines can be swapped
+  freely, and we can score predictions that came from anywhere.
+- **Judges run in their own processes.** Each judge starts with the GPU to itself, and can
+  even live in a different Python environment from the model it's judging.
+- **We match answers to questions by ID and count every gap.** Our old evaluator zipped two
+  sorted lists, so one missing answer quietly shifted all the others.
+- **We only report tokens per second from real token counts** reported by the backend.
 
 ```mermaid
 flowchart TB
@@ -84,36 +99,37 @@ flowchart TB
     gen --> ans
 ```
 
-*Figure 2. Inside a pipeline.*
-- **Routing has three modes:**
-  - `label`, as submitted;
-  - `llm`, where the model classifies the topic;
-  - `rules`: only three prompts really differ (math, Chinese, other), so text rules send
-    97–99% of questions to the right prompt with no extra generation pass. Model routing
-    manages 88%.
-- **The math tool's result is mapped to an option only on a unique numeric match**, which
-  keeps it precise (42 of 43 correct); otherwise the question falls back to the math prompt.
-- **Each backend is an optional dependency extra.** vLLM pins older torch/transformers, so it
-  is resolved separately and pinned to the stack that ran end to end.
-- **Defaults are the submitted settings.** New features stay opt-in until a measured
-  comparison shows they help.
+*Figure 2. Inside one pipeline.*
+- **Routing comes in three flavours:**
+  - `label` is what we submitted;
+  - `llm` asks the model to classify the topic;
+  - `rules` uses text patterns alone. Only three of our prompts genuinely differ (math,
+    Chinese, everything else), and simple rules send 97–99% of questions to the right one
+    without spending a generation pass. Asking the model managed 88%.
+- **We only turn the math tool's output into an option letter when exactly one option
+  matches.** That kept it honest: 42 of 43 mapped answers were right, and everything else
+  falls back to the normal math prompt.
+- **Each backend is an optional extra.** vLLM pins older versions of torch and transformers,
+  so we resolve it on its own and pin it to the exact stack we ran end to end.
+- **The defaults are what we submitted.** New ideas stay opt-in until a measured comparison
+  says they help.
 
-**Engineering highlights.** Auditing and re-running the competition code turned up real
-defects, each now fixed and covered by a regression test:
-- throughput computed from words instead of tokens;
-- API keys copied into experiment logs;
-- a routing metric that counted most questions as correctly routed regardless of the prediction;
-- answers silently misaligned with questions when one was missing;
-- model-written code executed without any isolation;
-- a baseline that could not even be imported.
+**What we found along the way.** Going back over our competition code was humbling. We found:
+- throughput was computed from words, not tokens;
+- our API keys were being copied into experiment logs;
+- the routing metric marked most questions as correctly routed no matter what we predicted;
+- answers could silently shift onto the wrong questions;
+- model-written code ran with no isolation at all;
+- our baseline could not even be imported.
 
-Running the pipelines for real surfaced the rest: library-version incompatibilities, hardware
-limits (no fp8 E4M3 on Ampere), and Qwen3's thinking tokens breaking constrained-choice routing.
+All of these are fixed now, each with a regression test. Running everything for real taught us
+the rest: library-version mismatches, hardware limits (Ampere GPUs have no fp8 E4M3), and Qwen3's
+thinking tokens quietly breaking constrained-choice routing.
 
 ## Results
 
-The same 100 dev questions, Qwen3-4B, as submitted. Re-measured on shared machines, so
-absolute numbers vary with hardware and load. Full write-ups are in
+We ran all three pipelines on the same 100 dev questions with Qwen3-4B, as submitted. These
+were shared machines, so treat the absolute numbers as indicative. The full write-ups are in
 [docs/experiments/](docs/experiments).
 
 | | HF Transformers baseline | Round 1: Llamafile | Round 2: vLLM |
@@ -134,16 +150,17 @@ absolute numbers vary with hardware and load. Full write-ups are in
 | Exact-match + math-grader accuracy | **0.22** | 0.18 | 0.20 |
 | Failed or missing answers | 0 | 0 | 0 |
 
-- **Round 1 beats the baseline on both axes.** It is 1.6× faster end to end while writing
-  8× more (step-by-step math plus Python), and gains about 18 points of judged accuracy.
-- **Round 2 is 45× faster than round 1** at similar accuracy. It answers more concisely and
-  has no Python tool (as submitted).
-- **Strict-match scoring under-rates step-by-step answers**, so the judged accuracy is the
-  meaningful one.
+- **Our CPU pipeline beats the baseline on both counts.** It finishes 1.6× sooner while
+  writing 8× more text (it works through the math step by step and runs Python), and it is
+  about 18 points more accurate.
+- **Moving to the GPU made us 45× faster than our CPU pipeline**, at similar accuracy. The
+  answers are more concise, and the Python tool is off, as submitted.
+- **Strict string matching punishes step-by-step answers**, so we trust the judged accuracy
+  more.
 
 ## Reproduce
 
-Requires Python 3.12 and [uv](https://docs.astral.sh/uv/).
+You'll need Python 3.12 and [uv](https://docs.astral.sh/uv/).
 
 ```bash
 git clone https://github.com/kaylode/fast-llm && cd fast-llm
@@ -154,7 +171,8 @@ make test                               # 88 tests, no GPU needed
 uv run fastllm run configs/experiments/hf-baseline-gpu-smoke.yaml
 ```
 
-Running a full experiment, e.g. round 2 as scored, then with rule routing + the math tool:
+To reproduce a real comparison, e.g. round 2 as we scored it, then with rule-based routing
+and the math tool:
 
 ```bash
 UV_PROJECT_ENVIRONMENT=.venv-vllm uv sync --extra vllm && make llamafile   # vLLM stack + GGUF tools
@@ -165,15 +183,17 @@ uv run fastllm run configs/experiments/round2-gpu-rules-code.yaml --only judge
 python scripts/compare_runs.py results/round2-gpu results/round2-gpu-rules-code
 ```
 
-- **Configs:** every experiment is a file in [configs/experiments/](configs/experiments).
-  `--dry-run` shows the steps, and `--data`, `--limit` and `--name` override them per run.
+- **Configs:** every experiment we ran is a file in [configs/experiments/](configs/experiments).
+  `--dry-run` shows what would happen, and `--data`, `--limit` and `--name` let you change a
+  run without editing the file.
 - **Round 1 against the baseline:** `make measure-round1`.
-- **Docker:** `make docker-round1` builds the CPU image and `make docker-round2` the GPU image
-  (see the headers in [docker/](docker)).
+- **Docker:** `make docker-round1` builds the CPU image and `make docker-round2` the GPU one
+  (see the notes at the top of each file in [docker/](docker)).
 - **Hardware notes:**
   - the vLLM stack needs an NVIDIA driver ≥ 550;
-  - on Ampere GPUs (e.g. A100), set `kv_cache_dtype: fp8_e5m2` (already in the shipped configs);
-  - the math tool runs model-written code, so enable it only in a disposable container or VM.
+  - on Ampere GPUs such as the A100, use `kv_cache_dtype: fp8_e5m2` (our configs already do);
+  - the math tool runs code the model wrote, so only enable it in a container or VM you don't
+    mind throwing away.
 
 ## Repository
 
@@ -192,6 +212,6 @@ deploy/sglang-judge/                      SGLang judge server
 docker/                                   one image per round
 ```
 
-The original competition code is preserved in the git tags `round1-final`, `round2-final` and
-`archive/*`. Third-party code is listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md), and
-dataset origins and licences in [data/SOURCES.md](data/SOURCES.md).
+Our original competition code is still in the git tags `round1-final`, `round2-final` and
+`archive/*`. Third-party code we include is listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md),
+and where our datasets come from in [data/SOURCES.md](data/SOURCES.md).
