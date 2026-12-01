@@ -19,7 +19,8 @@ Answers had to be short (at most a few thousand characters).
   `fastllm.pipelines` keeps this interface.
 - Hardware: round 1 on a 16-core x86 CPU with 128 GB RAM (Python 3.12); round 2 on a GPU.
 
-How the two rounds were solved: see the README and `PROVENANCE.md`.
+How the two rounds were solved: see the [README](../README.md). The original competition code is
+preserved in the git tags `round1-final`, `round2-final` and `archive/*`.
 
 ## Reading list (team notes)
 
