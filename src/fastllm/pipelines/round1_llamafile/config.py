@@ -24,7 +24,7 @@ class ExperimentConfig:
     # Available datasets:
     # Paths are relative to fastllm.paths.data_dir()
     datasets = [
-        "final/questions_1611.csv",
+        "public/fastllm-bench-100.csv",  # submitted against the team dev set final/questions_1611.csv
     ]
 
     # Inference Configuration

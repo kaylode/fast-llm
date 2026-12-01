@@ -54,6 +54,17 @@ The longer version is in [docs/task.md](docs/task.md).
   - Every run saves its config, its environment (git commit, packages, hardware, machine
     load) and the raw predictions.
 
+## Tech stack
+
+**Inference**<br/>
+![Python 3.12](https://img.shields.io/badge/Python%203.12-3776AB?style=flat-square&logo=python&logoColor=white) ![PyTorch](https://img.shields.io/badge/PyTorch-EE4C2C?style=flat-square&logo=pytorch&logoColor=white) ![Hugging Face Transformers](https://img.shields.io/badge/Hugging%20Face%20Transformers-FFD21E?style=flat-square&logo=huggingface&logoColor=black) ![vLLM](https://img.shields.io/badge/vLLM-30A2FF?style=flat-square) ![llama.cpp](https://img.shields.io/badge/llama.cpp-555555?style=flat-square) ![Llamafile](https://img.shields.io/badge/Llamafile-555555?style=flat-square) ![GGUF](https://img.shields.io/badge/GGUF-555555?style=flat-square) ![NVIDIA CUDA](https://img.shields.io/badge/NVIDIA%20CUDA-76B900?style=flat-square&logo=nvidia&logoColor=white)
+
+**Evaluation**<br/>
+![SGLang](https://img.shields.io/badge/SGLang-6C47FF?style=flat-square) ![math-verify](https://img.shields.io/badge/math--verify-555555?style=flat-square) ![SymPy](https://img.shields.io/badge/SymPy-3B5526?style=flat-square&logo=sympy&logoColor=white) ![pandas](https://img.shields.io/badge/pandas-150458?style=flat-square&logo=pandas&logoColor=white) ![NumPy](https://img.shields.io/badge/NumPy-013243?style=flat-square&logo=numpy&logoColor=white) ![Weights & Biases](https://img.shields.io/badge/Weights%20&%20Biases-FFBE00?style=flat-square&logo=weightsandbiases&logoColor=black)
+
+**Engineering**<br/>
+![Pydantic](https://img.shields.io/badge/Pydantic-E92063?style=flat-square&logo=pydantic&logoColor=white) ![YAML](https://img.shields.io/badge/YAML-CB171E?style=flat-square&logo=yaml&logoColor=white) ![uv](https://img.shields.io/badge/uv-DE5FE9?style=flat-square&logo=uv&logoColor=white) ![Ruff](https://img.shields.io/badge/Ruff-D7FF64?style=flat-square&logo=ruff&logoColor=black) ![pytest](https://img.shields.io/badge/pytest-0A9EDC?style=flat-square&logo=pytest&logoColor=white) ![Docker](https://img.shields.io/badge/Docker-2496ED?style=flat-square&logo=docker&logoColor=white) ![GitHub Actions](https://img.shields.io/badge/GitHub%20Actions-2088FF?style=flat-square&logo=githubactions&logoColor=white)
+
 ## Architecture
 
 ```mermaid
@@ -113,10 +124,32 @@ flowchart TB
   so we resolve it on its own and pin it to the exact stack we ran end to end.
 
 
+## Data
+
+We built our own question pool from public datasets to tune and test against during the competition:
+
+| | Size |
+|---|---|
+| **Question pool** | **68,244 questions** from 13 public sources (MMLU, SQuAD, PopQA, SimpleQA, CMRC, SAT history, GeoRAG-QA, Kaggle sets, …), 3,200 of them multiple-choice |
+| By topic | general 62,512 · history 2,359 · geography 1,324 · algebra 844 · Chinese 839 · science 360 |
+| Raw geography source | 100,000 question–answer pairs, sampled into the pool |
+| Qualification-round dev sets | 6 sets, 22,980 questions |
+| Seeded evaluation samples | 20 samples of 100 or 500 questions (6,000 questions), balanced across topics |
+| **Experiments in this README** | 12 benchmark runs (**4,000 generated answers**), 24 judge runs (**8,000 LLM-judge verdicts**), and the router checked offline on all 68,244 pool questions |
+
+Not all of those sources can be redistributed (some are non-commercial, no-derivatives, or
+competition-only), so the public repository ships
+**[fastllm-bench-100](data/public/README.md)**: 100 questions from MIT- and Apache-licensed
+sources (MMLU, SimpleQA-Verified, tiny_qa). It's the default for every config and test, and
+`scripts/build_public_benchmark.py` regenerates it. Where each source comes from, and its
+licence, is in [data/SOURCES.md](data/SOURCES.md).
+
 ## Results
 
-We ran all three pipelines on the same 100 dev questions with Qwen3-4B, as submitted. These
-were shared machines, so treat the absolute numbers as indicative. The full write-ups are in
+We ran all three pipelines on the same 100 questions of our competition dev set with
+Qwen3-4B, as submitted. These were shared machines, so treat the absolute numbers as
+indicative. The configs now default to the public `fastllm-bench-100`, so a rerun gives
+different numbers. The full write-ups are in
 [docs/experiments/](docs/experiments).
 
 | | HF Transformers baseline | Round 1: Llamafile | Round 2: vLLM |
@@ -194,7 +227,8 @@ src/fastllm/
   evaluation/                             alignment, judges, token accounting, tracking
   tools/                                  resource-limited Python execution, option matching
 configs/experiments/                      one YAML file per experiment
-docs/                                     task, experiment write-ups, release audit
+data/public/                              fastllm-bench-100, the default benchmark
+docs/                                     task description, experiment write-ups
 deploy/sglang-judge/                      SGLang judge server
 docker/                                   one image per round
 ```

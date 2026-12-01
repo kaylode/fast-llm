@@ -4,7 +4,7 @@
 name: round1-cpu
 description: Round 1 Llamafile pipeline on CPU, as submitted apart from thread counts and timeout.
 pipeline: round1-llamafile
-data: [final/questions_1611.csv]
+data: [public/fastllm-bench-100.csv]
 devices: ""
 allow_code_exec: true            # the math tool was part of the submission
 overrides:

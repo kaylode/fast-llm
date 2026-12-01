@@ -3,7 +3,7 @@
 name: round2-gpu
 description: Round 2 vLLM pipeline as scored.
 pipeline: round2-vllm
-data: [final/questions_1611.csv]
+data: [public/fastllm-bench-100.csv]
 devices: "0"
 overrides:
   kv_cache_dtype: fp8_e5m2       # A100 / Ampere lack fp8 E4M3; remove on Hopper/Ada (submitted: fp8)

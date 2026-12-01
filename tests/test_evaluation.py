@@ -5,17 +5,20 @@ from fastllm.data.load_data import load_questions_from_file
 from fastllm.evaluation import MetricEvaluation
 
 
-def test_dev_set_with_duplicate_ids_gets_unique_ids():
-    # questions_1611.csv (default dev set of both rounds) has duplicate questionIDs.
-    qs = load_questions_from_file(["final/questions_1611.csv"])
-    ids = [q["questionID"] for q in qs]
-    assert ids == list(range(len(qs)))
-    assert len({q["source_questionID"] for q in qs}) < len(qs)
-    assert all(q["source_file"] == "questions_1611.csv" for q in qs)
+def test_files_with_duplicate_ids_get_unique_ids(tmp_path):
+    # Some team dev sets reuse questionIDs; loading renumbers them and keeps the original.
+    f = tmp_path / "dups.csv"
+    f.write_text("questionID,question,answer\n7,a?,x\n7,b?,y\n8,c?,z\n")
+    qs = load_questions_from_file([str(f)])
+    assert [q["questionID"] for q in qs] == [0, 1, 2]
+    assert [q["source_questionID"] for q in qs] == [7, 7, 8]
+    assert all(q["source_file"] == "dups.csv" for q in qs)
 
 
-def test_limit_and_nan_cleaning():
-    qs = load_questions_from_file(["final/questions_1611.csv"], limit=5)
+def test_public_benchmark_loads_with_limit_and_no_nan():
+    qs = load_questions_from_file(["public/fastllm-bench-100.csv"])
+    assert len(qs) == 100 and {q["topic"] for q in qs} == {"algebra", "geography", "history", "general"}
+    qs = load_questions_from_file(["public/fastllm-bench-100.csv"], limit=5)
     assert len(qs) == 5
     assert all(v is None or v == v for q in qs for v in q.values())  # no NaN
 
@@ -43,10 +46,10 @@ def test_rule_based_scoring_and_missing_answers():
 def test_cli_evaluate_writes_run_artifacts(tmp_path, monkeypatch):
     monkeypatch.setenv("WANDB_API_KEY", "wandb-secret-value")
     preds = tmp_path / "preds.jsonl"
-    qs = load_questions_from_file(["final/questions_1611.csv"], limit=3)
+    qs = load_questions_from_file(["public/fastllm-bench-100.csv"], limit=3)
     preds.write_text("\n".join(json.dumps({"questionID": q["questionID"], "answer": str(q["answer"]),
                                            "num_output_tokens": 3}) for q in qs))
-    rc = main(["evaluate", "--predictions", str(preds), "--data", "final/questions_1611.csv", "--limit", "3",
+    rc = main(["evaluate", "--predictions", str(preds), "--data", "public/fastllm-bench-100.csv", "--limit", "3",
                "--elapsed", "1.5", "--results-dir", str(tmp_path / "results"), "--name", "t"])
     assert rc == 0
     run = tmp_path / "results" / "t"

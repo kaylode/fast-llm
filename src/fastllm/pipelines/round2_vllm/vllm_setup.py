@@ -87,7 +87,7 @@ def run_batch(model, prompts: List[str], router_config) -> List[tuple[str, int]]
 def warmup(config: ExperimentConfig, llm, samples: int = 3) -> None:
     import pandas as pd
 
-    df = pd.read_csv(data_dir() / "final" / "questions_1611.csv").head(samples)
+    df = pd.read_csv(data_dir() / "public" / "fastllm-bench-100.csv").head(samples)
     tokenizer = llm.get_tokenizer()
     prompts = [
         tokenizer.apply_chat_template(

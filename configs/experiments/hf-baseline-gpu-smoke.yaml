@@ -2,7 +2,7 @@
 name: hf-baseline-gpu-smoke
 description: Qwen3-0.6B on GPU, 20 questions, rule-based scoring only.
 pipeline: hf-baseline
-data: [final/questions_1611.csv]
+data: [public/fastllm-bench-100.csv]
 limit: 20
 devices: "0"
 overrides:

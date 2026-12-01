@@ -1,6 +1,6 @@
 .PHONY: help install test lint llamafile round1 round2 hf-baseline judge-server measure-round1 docker-round1 docker-round2
 
-DATA ?= final/questions_1611.csv
+DATA ?= public/fastllm-bench-100.csv
 ENGINE ?= docker   # or podman
 JUDGE ?= none
 

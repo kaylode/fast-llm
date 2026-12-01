@@ -2,7 +2,7 @@
 name: hf-baseline-cpu
 description: Qwen3-4B with transformers.generate on CPU, batch 32, at most 100 new tokens.
 pipeline: hf-baseline
-data: [final/questions_1611.csv]
+data: [public/fastllm-bench-100.csv]
 devices: ""            # hide GPUs: CPU only
 threads: 8             # match the CPU threads round 1 gets (round1-cpu.yaml)
 overrides:

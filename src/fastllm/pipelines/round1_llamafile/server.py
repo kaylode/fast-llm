@@ -156,7 +156,7 @@ def warmup(config: ExperimentConfig, samples: int) -> None:
     """Send a few math questions through the first server as a start-up smoke test."""
     import pandas as pd
 
-    df = pd.read_csv(data_dir() / "final" / "questions_1611.csv")
+    df = pd.read_csv(data_dir() / "public" / "fastllm-bench-100.csv")
     df = df[df["topic"].isin(["math", "algebra"])].head(samples)
     port = next(iter(config.PORT_TO_MODEL))
     for q in df.to_dict(orient="records"):

@@ -1,0 +1,401 @@
+questionID,dataset_name,topic,source_id,question,answer,question_type
+0,mmlu,algebra,elementary_mathematics/test/114,"Jerry read a 200-page book in 10 hours. At that rate, how long will it take him to read a 320-page book?
+Choose from list below: 
+	A. 16 hours
+	B. 18 hours
+	C. 24 hours
+	D. 32 hours",A. 16 hours,multiple-choice
+1,mmlu,algebra,elementary_mathematics/test/25,"Find the number that makes the statement true: 0.32 g = _ cg.
+Choose from list below: 
+	A. 32
+	B. 3.2
+	C. 3,200
+	D. 320",A. 32,multiple-choice
+2,mmlu,algebra,elementary_mathematics/test/281,"A newspaper company sold 179,912 newspapers in one day. What is this number of newspapers written in word form?
+Choose from list below: 
+	A. one hundred seventy-nine thousand twelve
+	B. one hundred seventy-nine nine hundred twelve
+	C. one hundred seventy thousand nine hundred twelve
+	D. one hundred seventy-nine thousand nine hundred twelve",D. one hundred seventy-nine thousand nine hundred twelve,multiple-choice
+3,mmlu,algebra,elementary_mathematics/test/250,"Ms. Ling has been living in her home for exactly 4 years. She knows that there are 12 months in each year. She found the total number of months, m, she has been living in her home by using the number sentence below. 4 × 12 = m Which number sentence shows another way to find the total number of months, m, Ms. Ling has been living in her home?
+Choose from list below: 
+	A. 12 ÷ m = 4
+	B. m × 4 = 12
+	C. 12 – m = 4
+	D. m ÷ 4 = 12",D. m ÷ 4 = 12,multiple-choice
+4,mmlu,algebra,elementary_mathematics/test/228,"Solve the equation −47 = g + 24.
+Choose from list below: 
+	A. −71
+	B. −23
+	C. 23
+	D. 71",B. −23,multiple-choice
+5,mmlu,algebra,elementary_mathematics/test/142,"If x − 3 = 6, what is the value of x?
+Choose from list below: 
+	A. 2
+	B. 3
+	C. 6
+	D. 9",D. 9,multiple-choice
+6,mmlu,algebra,elementary_mathematics/test/104,"Stephanie flew 2,448 miles from Los Angeles to New York City. What is the number of miles Stephanie flew rounded to the nearest thousand?
+Choose from list below: 
+	A. 2,000
+	B. 2,400
+	C. 2,500
+	D. 3,000","A. 2,000",multiple-choice
+7,mmlu,algebra,high_school_mathematics/test/180,"If the ratio of $2x-y$ to $x+y$ is 2 to 3, what is the ratio of $x$ to $y$? Express your answer as a common fraction.
+Choose from list below: 
+	A. \frac{5}{4}
+	B. \frac{4}{5}
+	C. \frac{5}{2}
+	D. \frac{2}{5}",A. \frac{5}{4},multiple-choice
+8,mmlu,algebra,elementary_mathematics/test/89,"Solve 3 over 4 * x = 24.
+Choose from list below: 
+	A. 18
+	B. 32
+	C. 72
+	D. 96",B. 32,multiple-choice
+9,mmlu,algebra,high_school_mathematics/test/226,"A consumer report revealed the following information about three tubes of toothpaste. Bright is $60 \%$ more expensive than Fresh and has $25\%$ less volume than Glow. Glow is $25\%$ less expensive than Bright and has $33\frac{1}{3} \%$ more volume than Fresh. Fresh costs $\$1.00$ per unit of volume. What is the number of cents per unit of volume of Glow?
+Choose from list below: 
+	A. 90
+	B. 120
+	C. 60
+	D. 320",A. 90,multiple-choice
+10,mmlu,algebra,high_school_mathematics/test/54,"Mr. Patrick is preparing a five-question true-false quiz for his class. He flips a coin before writing the first question. If it is heads, he writes a true statement and if it is tails, he writes a false statement. He continues this until all five statements are written. What is the probability that the correct sequence of answers is TFTFT ? Express your answer as a common fraction.
+Choose from list below: 
+	A. \frac{1}{6}
+	B. \frac{1}{64}
+	C. \frac{1}{32}
+	D. \frac{1}{2}",C. \frac{1}{32},multiple-choice
+11,mmlu,algebra,elementary_mathematics/test/32,"Write 8 and 2 over 4 as an improper fraction in simplest form.
+Choose from list below: 
+	A. 17 over 2
+	B. 34 over 4
+	C. 17 over 4
+	D. 19 over 2",A. 17 over 2,multiple-choice
+12,mmlu,algebra,elementary_mathematics/test/30,"Andrew wrote the number 186,425 on the board. In which number is the value of the digit 6 exactly 10 times the value of the digit 6 in the number Andrew wrote?
+Choose from list below: 
+	A. 681,452
+	B. 462,017
+	C. 246,412
+	D. 125,655","B. 462,017",multiple-choice
+13,mmlu,algebra,elementary_mathematics/test/95,"Ms. Gutierrez needs to order rope for her gym class of 32 students. Each student will receive a piece of rope that is 5 feet 8 inches long. What is the total length of rope Ms. Gutierrez needs to order for her class?
+Choose from list below: 
+	A. 106 feet 8 inches
+	B. 154 feet 8 inches
+	C. 160 feet 8 inches
+	D. 181 feet 4 inches",D. 181 feet 4 inches,multiple-choice
+14,mmlu,algebra,elementary_mathematics/test/223,"Malik has 240 CDs. He sorted them into 12 equal groups. Which expression shows how to find the number of CDs in each group?
+Choose from list below: 
+	A. 240 ÷ 12
+	B. 240 – 12
+	C. 240 + 12
+	D. 240 × 12",A. 240 ÷ 12,multiple-choice
+15,mmlu,algebra,elementary_mathematics/test/238,"Divide. 7,285 ÷ 4
+Choose from list below: 
+	A. 1,801
+	B. 1,801 R1
+	C. 1,821
+	D. 1,821 R1","D. 1,821 R1",multiple-choice
+16,mmlu,algebra,high_school_mathematics/test/139,"What is the magnitude of the vector v = (5, 0, 7)?
+Choose from list below: 
+	A. 0
+	B. 3.5
+	C. 4.2
+	D. 8.6",D. 8.6,multiple-choice
+17,mmlu,algebra,high_school_mathematics/test/238,"Simplify the fraction by rationalizing the denominator: $$\frac{4}{\sqrt{108}+2\sqrt{12}+2\sqrt{27}}.$$
+Choose from list below: 
+	A. \frac{4\sqrt{3}}{33}
+	B. \frac{\sqrt{3}}{12}
+	C. 2\sqrt{27}
+	D. \frac{1}{4\sqrt{3}}",B. \frac{\sqrt{3}}{12},multiple-choice
+18,mmlu,algebra,elementary_mathematics/test/27,"What is the quotient for the expression 2,314 / 4?
+Choose from list below: 
+	A. 508
+	B. 508 r2
+	C. 578
+	D. 578 r2",D. 578 r2,multiple-choice
+19,mmlu,algebra,high_school_mathematics/test/196,"Let $p$, $q$, and $r$ be constants. One solution to the equation $(x-p)(x-q) = (r-p)(r-q)$ is $x=r$. Find the other solution in terms of $p$, $q$, and $r$.
+Choose from list below: 
+	A. pqr
+	B. pq-r
+	C. p-q-r
+	D. p+q-r",D. p+q-r,multiple-choice
+20,mmlu,algebra,elementary_mathematics/test/203,"What is 60% of 30?
+Choose from list below: 
+	A. 1.8
+	B. 18
+	C. 180
+	D. 1800",B. 18,multiple-choice
+21,mmlu,algebra,high_school_mathematics/test/51,"Suppose that the graph of a certain function, $y=f(x)$, has the property that if it is shifted $20$ units to the right, then the resulting graph is identical to the original graph of $y=f(x)$. What is the smallest positive $a$ such that if the graph of $y=f\left(\frac x5\right)$ is shifted $a$ units to the right, then we know that the resulting graph is identical to the original graph of $y=f\left(\frac x5\right)$?
+Choose from list below: 
+	A. 100
+	B. 4
+	C. 5
+	D. 20",A. 100,multiple-choice
+22,mmlu,algebra,elementary_mathematics/test/225,"Find the value of the expression −16 + 13 + (−33).
+Choose from list below: 
+	A. 4
+	B. 62
+	C. 36
+	D. −36",D. −36,multiple-choice
+23,mmlu,algebra,high_school_mathematics/test/81,"How many palindromes (arrangements reading the same forward as backward) of 2 letters or more, containing the letter M, can be formed by rearranging any subset of the letters MISSISSIPPI?
+Choose from list below: 
+	A. 89
+	B. 66
+	C. 86
+	D. 2012",A. 89,multiple-choice
+24,mmlu,algebra,high_school_mathematics/test/225,"If f(x) = 3x, g(x) = 5x + 3, and h(x) = 1 – x^2, then f(g(h(x)))=
+Choose from list below: 
+	A. 15x^2 + 15
+	B. –15x^2 + 18
+	C. –15x^2 + 24
+	D. –225x^2 + 90x – 8",C. –15x^2 + 24,multiple-choice
+25,mmlu,algebra,elementary_mathematics/test/284,"Which list of numbers is ordered from least to greatest?
+Choose from list below: 
+	A. 167,213, 161,455, 17,400, 11,633
+	B. 10,354, 10,600, 104,321, 106,213
+	C. 160,233, 171,141, 11,645, 16,703
+	D. 12,209, 12,902, 125,466, 125,464","B. 10,354, 10,600, 104,321, 106,213",multiple-choice
+26,mmlu,algebra,elementary_mathematics/test/6,"Write 1 and 1 over 11 as a whole or mixed number in simplest form.
+Choose from list below: 
+	A. 1.1 over 11
+	B. 11 over 11
+	C. 12 over 11
+	D. 11 over 12",C. 12 over 11,multiple-choice
+27,mmlu,algebra,elementary_mathematics/test/163,"Solve 18.5 dol over m gal = 3.60 dol over 7.5 gal. Round to the nearest hundredth if necessary.
+Choose from list below: 
+	A. 8.86
+	B. 42.25
+	C. 32.54
+	D. 38.44",D. 38.44,multiple-choice
+28,mmlu,algebra,elementary_mathematics/test/348,"Each time Rami turned the dial on a machine, the dial moved 1 degree. Rami turned the dial 10 times. What is the total number of degrees the dial moved?
+Choose from list below: 
+	A. 10
+	B. 90
+	C. 110
+	D. 360",A. 10,multiple-choice
+29,mmlu,algebra,elementary_mathematics/test/159,"What is 7% equal to?
+Choose from list below: 
+	A. 0.007
+	B. 0.07
+	C. 0.7
+	D. 7",B. 0.07,multiple-choice
+30,mmlu,geography,high_school_geography/test/55,"In which zone of Burgess's concentric zone model would one find better houses, single-family homes, and higher-rent apartments?
+Choose from list below: 
+	A. First
+	B. Second
+	C. Third
+	D. Fourth",C. Third,multiple-choice
+31,mmlu,geography,high_school_geography/test/195,"Which of the following statements is NOT part of Gunnar Myrdal's theory of cumulative causation?
+Choose from list below: 
+	A. Developing and developed regions share similarly in wealth through trade.
+	B. The core will always dominate the periphery.
+	C. Growth and prosperity of the core exists at the expense of the periphery.
+	D. Regions with initial advantage keep and expand it as they attract labor, capital, and trade.",A. Developing and developed regions share similarly in wealth through trade.,multiple-choice
+32,mmlu,geography,high_school_geography/test/86,"What do the terms apartheid, ethnic cleansing, and integration all have in common?
+Choose from list below: 
+	A. They all occurred in Nazi Germany during World War I.
+	B. They are all forms of residential segregation.
+	C. They are all ways to integrate different ethnic populations in neighborhoods.
+	D. They are different expressions for the same concept.",B. They are all forms of residential segregation.,multiple-choice
+33,mmlu,geography,high_school_geography/test/26,"Which group enacted the first effective settlement in the eastern United States?
+Choose from list below: 
+	A. French
+	B. British (English, Scotch-Irish, Welsh, Scottish)
+	C. Russian
+	D. Chinese","B. British (English, Scotch-Irish, Welsh, Scottish)",multiple-choice
+34,mmlu,geography,high_school_geography/test/23,"Which urban model theorizes that high-rent residential areas grow outward from the center of the city along major highways with lower-rent inhabitants taking over sequentially?
+Choose from list below: 
+	A. Concentric zone model
+	B. Central place model
+	C. Urban realms model
+	D. Sector model",D. Sector model,multiple-choice
+35,mmlu,geography,high_school_geography/test/97,"Part of the boundary between the United States and Mexico is the Rio Grande, an example of
+Choose from list below: 
+	A. a water divider.
+	B. a watercourse.
+	C. an artificial boundary.
+	D. a natural boundary.",D. a natural boundary.,multiple-choice
+36,mmlu,geography,high_school_geography/test/24,"When a country combines its religion with its government, it is called a
+Choose from list below: 
+	A. dictatorship.
+	B. theocracy.
+	C. democracy.
+	D. autocracy.",B. theocracy.,multiple-choice
+37,mmlu,geography,high_school_geography/test/91,"What is the most abundant fossil fuel?
+Choose from list below: 
+	A. Phosphate
+	B. Oil
+	C. Petroleum
+	D. Coal",D. Coal,multiple-choice
+38,mmlu,geography,high_school_geography/test/88,"Which of the following activities are NOT secondary economic activities?
+Choose from list below: 
+	A. Assembling automotive parts
+	B. Sewing shirts
+	C. Mining copper
+	D. Binding books",C. Mining copper,multiple-choice
+39,mmlu,geography,high_school_geography/test/154,"The process of devolution involves
+Choose from list below: 
+	A. the change of government from a democracy to a communist dictatorship.
+	B. the movement of power from the central government to regional governments in the country.
+	C. the movement of power from a monarchy to a military dictatorship.
+	D. the movement of power from regional governments to central governments.",B. the movement of power from the central government to regional governments in the country.,multiple-choice
+40,mmlu,geography,high_school_geography/test/67,"Ankara, Turkey and Islamabad, Pakistan are both examples of
+Choose from list below: 
+	A. desert cities.
+	B. forward-thrust capitals.
+	C. old colonial capitals.
+	D. rival cities.",B. forward-thrust capitals.,multiple-choice
+41,mmlu,geography,high_school_geography/test/11,"What is the population statistic that tells us the level of fertility at which a population will have just enough births to replace parents and compensate for early deaths?
+Choose from list below: 
+	A. Crude birth rate
+	B. Replacement level
+	C. Mortality rate
+	D. Total fertility rate",B. Replacement level,multiple-choice
+42,mmlu,geography,high_school_geography/test/186,"Which of the following statements is true concerning folklore?
+Choose from list below: 
+	A. It is the written tradition of a group.
+	B. It encourages changing the old values and customs.
+	C. It serves to blend all cultures into one.
+	D. It expresses in words the shared values of a group by expressing their ideals.",D. It expresses in words the shared values of a group by expressing their ideals.,multiple-choice
+43,mmlu,geography,high_school_geography/test/117,"Which of the following world regions is NOT considered one of the world's most densely populated regions?
+Choose from list below: 
+	A. South Asia
+	B. Europe
+	C. South America
+	D. Northeast United States",C. South America,multiple-choice
+44,mmlu,geography,high_school_geography/test/137,"Which of the following is a characteristic of a developed country?
+Choose from list below: 
+	A. Over 50% of workforce engaged in agriculture
+	B. Women held in inferior place in society
+	C. Main disease related to age and lifestyle
+	D. High birth and death rates",C. Main disease related to age and lifestyle,multiple-choice
+45,simpleqa_verified,geography,617,"What day, month, and year was the municipality of Tipacoque, Boyacá, Colombia, created?","November 28th, 1968",factual
+46,simpleqa_verified,geography,1755,What is the altitude in meters above sea level of Tikti Mach'ay Mountain?,5000 (acceptable range: anything between 4950 and 5050 meters above sea level),factual
+47,simpleqa_verified,geography,397,"Which city in Nepal is known as the ""City of Nine Hills?""",Nuwakot,factual
+48,simpleqa_verified,geography,2934,"In the 2020 census, what was the population of Boliney, Abra, Philippines?",4551 (acceptable range: anything between 4505 and 4597),factual
+49,simpleqa_verified,geography,1389,What is the name of Nepal's first technical university established as part of a 2010 government bill?,Agriculture and Forestry University,factual
+50,simpleqa_verified,geography,4163,What is the peak in meters of the Cochiquito volcanic group?,1435 m (acceptable range: anything between 1420 and 1450 m),factual
+51,simpleqa_verified,geography,3256,In which NYC borough was pharmacist David Morris Kern born?,Manhattan,factual
+52,simpleqa_verified,geography,3241,"In 2012, what country did the ICJ say had sovereignty over Bajo Nuevo?",The Republic of Colombia,factual
+53,simpleqa_verified,geography,4319,"What is the name of the settler who selected the name of Aloha Township, Michigan?",James B. Patterson,factual
+54,simpleqa_verified,geography,1726,"What's the population of Özbek, Şabanözü according to the 2021 census?",121 (acceptable range: anything between 119 and 123),factual
+55,simpleqa_verified,geography,3009,"From 1st January 2015 to 5th February 2019, how many hectares of forest land were diverted in Goa for non-forestry purposes under the Forest Conservation Act of 1980 (MoEF&CC, 2019)?",42.75 (acceptable range: anything between 42.32 and 43.18 hectares),factual
+56,simpleqa_verified,geography,940,During which years was Otto Schlüter a professor of geography at the University of Halle?,1911 to 1959,factual
+57,simpleqa_verified,geography,3647,Within how many minutes of the initial earthquake was an aftershock of 6.6 Mw experienced during the April 2015 earthquake that happened in Nepal?,34 (acceptable range: anything between 33 and 35),factual
+58,simpleqa_verified,geography,299,Which specific ocean was the asteroid 224 Oceana named after?,Pacific Ocean,factual
+59,simpleqa_verified,geography,240,"Which peninsular plateau of India extends 900 km, with many peaks rising above 1,000 m?",Satpura Range,factual
+60,mmlu,history,prehistory/test/116,"Unlike Mesopotamian writings, the records left by the Maya are principally concerned with:
+Choose from list below: 
+	A. political and military history.
+	B. philosophy and religion.
+	C. trade and economics.
+	D. astronomy and mathematics.",A. political and military history.,multiple-choice
+61,mmlu,history,prehistory/test/148,"Upon exploring Rhode Island, the Italian navigator Giovanni de Verrazzano noted that the native people resembled:
+Choose from list below: 
+	A. Italians.
+	B. Asians.
+	C. Australians.
+	D. Melanesians.",B. Asians.,multiple-choice
+62,mmlu,history,prehistory/test/40,"The above hominid species discovered in Malapa Cave in South Africa has been classified as:
+Choose from list below: 
+	A. Homo habilis
+	B. Australopithecus sediba.
+	C. Homo sapiens.
+	D. Australopithecus robustus",B. Australopithecus sediba.,multiple-choice
+63,mmlu,history,prehistory/test/119,"The evolutionary histories of different kinds of organisms and their relationships to each other are illustrated in a:
+Choose from list below: 
+	A. diastema.
+	B. phylogeny.
+	C. mosaic.
+	D. genera,",B. phylogeny.,multiple-choice
+64,mmlu,history,prehistory/test/51,"Which crop is South America's most significant agricultural contribution to Europe?
+Choose from list below: 
+	A. rice
+	B. potatoes
+	C. squash
+	D. beans",B. potatoes,multiple-choice
+65,mmlu,history,prehistory/test/194,"What Mesopotamian institution was set apart and had powers before the advent of social complexity?
+Choose from list below: 
+	A. the military
+	B. the state
+	C. the temple
+	D. the hunting association",C. the temple,multiple-choice
+66,mmlu,history,prehistory/test/142,"Unequivocal evidence for art as symbolic expression dates from as early as:
+Choose from list below: 
+	A. 95,000 BP, at Dolni Vestonice.
+	B. 77,000 BP, at Blombos Cave.
+	C. 50,000 BP, at Des Moines, IA.
+	D. 36,000 BP, at Wharton Hill.","B. 77,000 BP, at Blombos Cave.",multiple-choice
+67,mmlu,history,prehistory/test/232,"What made it possible to recover the nearly intact finely-made wooden spears from a 300,000-year-old site at Schöningen, Germany?
+Choose from list below: 
+	A. The soil was highly acidic and aerobic, which offers excellent preservation for organic artifacts.
+	B. The soil was waterlogged and provided conditions that allowed for the preservation of organic material.
+	C. The wooden spears were placed in a cache of artifacts in plain sight, where archaeologists would eventually find them.
+	D. The wooden spears were covered with dried blood mixed with charcoal and mud, which allows for the preservation of wood.",B. The soil was waterlogged and provided conditions that allowed for the preservation of organic material.,multiple-choice
+68,mmlu,history,prehistory/test/186,"Recent discoveries of Homo naledi fossils in the Dinaledi Chamber of the Rising Star cave system in South Africa suggest a mixture of post-cranial morphologies or mosaic of hominid traits. One of the reasons this new species is controversial is that:
+Choose from list below: 
+	A. there are already two well-known species of Homo and it is unlikely there were more than two species at one time.
+	B. paleoanthropologists did not make the discovery and it was found in an inaccessible cave in South Africa.
+	C. there is, as yet, no firm date that can be applied to the specimens.
+	D. the Homo naledi fossils have been shown to pre-date the earliest known hominid fossils by millions of years.","C. there is, as yet, no firm date that can be applied to the specimens.",multiple-choice
+69,mmlu,history,prehistory/test/83,"Which culture hosted the above celebration?
+Choose from list below: 
+	A. the Ancestral Puebloans of the southwestern desert
+	B. the Mogollon of the southwestern mountains
+	C. the Kwakiutl of the Pacific Northwest
+	D. the Hopewell of the American Midwest",C. the Kwakiutl of the Pacific Northwest,multiple-choice
+70,mmlu,history,prehistory/test/189,"Periods much colder than the present, which were characterized by widespread ice and snow cover, are known as:
+Choose from list below: 
+	A. altricials.
+	B. glacials.
+	C. interstadials.
+	D. interglacials.",B. glacials.,multiple-choice
+71,mmlu,history,prehistory/test/181,"Charles Darwin discovered that plants and animals had evolved through a process known as ____________. Early archaeologists discovered that ______________________.
+Choose from list below: 
+	A. scientific creationism; human culture evolved differently than plants and animals
+	B. unilineal evolution; civilizations evolved more quickly than plants
+	C. natural selection; human culture did not evolve or change much over time
+	D. natural selection; human culture had evolved over an enormous period of time",D. natural selection; human culture had evolved over an enormous period of time,multiple-choice
+72,mmlu,history,prehistory/test/107,"Recent research with stone tool replication and brain imaging suggests the following hypothesis:
+Choose from list below: 
+	A. connections made in tool making prepared the brain for the production and use of language.
+	B. tool making requires cooperation that can only exist with language.
+	C. tool making originated millions of years after language evolved.
+	D. connections made between the brain and bipedal locomotion prepared the hands for tool making.",A. connections made in tool making prepared the brain for the production and use of language.,multiple-choice
+73,mmlu,history,prehistory/test/136,"Which of the following first described human culture according to a predictable chronology of a Stone Age, Bronze Age, and Iron Age?
+Choose from list below: 
+	A. uniformitarianism
+	B. multilinear evolution
+	C. three-age system
+	D. . triple-age catastrophism",C. three-age system,multiple-choice
+74,mmlu,history,prehistory/test/36,"Montezuma ruled over millions of people from the _______ capital of _____.
+Choose from list below: 
+	A. Maya; Tikal.
+	B. Aztec; Tenochtitlán.
+	C. Teotihuacános; Teotihuacán.
+	D. Zapotec; Monte Albán.",B. Aztec; Tenochtitlán.,multiple-choice
+75,simpleqa_verified,history,3071,What is the total number of passengers that died when KLM Flight 4805 and Pan Am Flight 1736 collided?,583 (acceptable range: anything between 577 and 589),factual
+76,simpleqa_verified,history,3448,Who was the first principal of Mayo College in India?,Colonel Sir Oliver St John,factual
+77,simpleqa_verified,history,750,"What is the name of the man who purchased Belmont on St. Saviour's Hill, Jersey, UK, in 1822?",Sir Colin Halkett,factual
+78,simpleqa_verified,history,2878,"According to ""A Survey of London; Reprinted From the Text of 1603,"" in 1206, 1220, 1224, and 1243, Crown pleas were heard in the Tower of London, with William of York, Richard Passelew, Henry Bathe, and which other justice presiding?",Jerome of Saxton.,factual
+79,simpleqa_verified,history,3923,Who became the first Indian to be appointed as Professor of Mathematics and Natural Philosophy at Elphinstone College in Bombay?,Dadabhai Naoroji,factual
+80,simpleqa_verified,history,1105,"What is the first and last name of Margaret Bourchier, Countess of Bath's first husband?",Thomas Kitson,factual
+81,simpleqa_verified,history,4188,"While Henri d'Angoulême served as the governor of Provence, who was his secretary?",François de Malherbe.,factual
+82,simpleqa_verified,history,2406,"What day, month, and year did Peter III of Aragon become King of Sicily?",4 September 1282,factual
+83,simpleqa_verified,history,1989,"How many days was school out after the fire in 1961 at Tomball High School in Harris County, Texas?",4,factual
+84,simpleqa_verified,history,1181,In the spring of which year did Henry Martin Nevius join the law office of future U.S. Secretary of War Russell A. Alger?,1861,factual
+85,simpleqa_verified,history,4190,"What is the name of King Goodwill Zwelithini's seventh child by his wife, Queen Mantfombi Dlamini?",Mandlesizwe Zulu,factual
+86,simpleqa_verified,history,2916,How many children did Admiral Charles Philip Snyder and Cornelia Lee Wolcott have?,3,factual
+87,simpleqa_verified,history,1083,What was the name of the Andalusi poet Mansa Musa met on his return journey from his pilgrimage to Mecca between 1324 and 1325?,Abu Ishaq al-Sahili.,factual
+88,simpleqa_verified,history,1385,"What day, month, and year was the first ride on the White Mountain Central Railroad in New Hampshire?",30 July 1958,factual
+89,simpleqa_verified,history,217,"After the War of 1812, Edward William McBride (1791-1834) worked as what for the king's printer, John Cameron, on the York Gazette until April 1815?",Assistant,factual
+90,tiny_qa_benchmark,general,14,What is Euler’s identity?,Euler’s identity is often cited as an example of mathematical beauty.,factual
+91,tiny_qa_benchmark,general,2,What is 2 + 2?,Basic arithmetic: 2 + 2 equals 4.,factual
+92,tiny_qa_benchmark,general,20,What is the value of π to two decimal places?,"Pi (π) is approximately 3.14159…, which rounds to 3.14 at two decimal places.",factual
+93,tiny_qa_benchmark,general,25,How many hours are in a week?,7 days × 24 hours = 168 hours in a week.,factual
+94,tiny_qa_benchmark,general,17,What is the capital of Australia?,Australia’s capital city is Canberra.,factual
+95,tiny_qa_benchmark,general,4,Who painted the Mona Lisa?,The Mona Lisa was painted by Leonardo da Vinci.,factual
+96,tiny_qa_benchmark,general,13,What year did Apollo 11 land on the Moon?,"Apollo 11 landed on the Moon on July 20, 1969.",factual
+97,tiny_qa_benchmark,general,36,Who was the first President of the United States?,George Washington served as the first U.S. President from 1789 to 1797.,factual
+98,tiny_qa_benchmark,general,49,What is the binary representation of decimal 10?,10 in base-10 converts to 1010 in base-2.,factual
+99,tiny_qa_benchmark,general,45,"In JavaScript, what keyword declares a variable with block scope?",let declares a block-scoped local variable in JavaScript.,factual

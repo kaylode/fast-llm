@@ -3,7 +3,7 @@
 name: round2-gpu-routing-code-nomatch
 description: Ablation of round2-gpu-routing-code without multiple-choice matching.
 pipeline: round2-vllm
-data: [final/questions_1611.csv]
+data: [public/fastllm-bench-100.csv]
 devices: "0"
 allow_code_exec: true
 evaluate_routing: true

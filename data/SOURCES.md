@@ -1,10 +1,19 @@
 # Dataset sources and licensing status
 
-Audited 2026-11-30 (licences as declared on Hugging Face / Kaggle; see `docs/release-audit.md`).
-**Do not publish this folder as is.** Several files contain non-commercial, no-derivatives,
-unlicensed or competition-only material, and the team-built sets mix them together.
+Licences as declared on Hugging Face / Kaggle (checked 2026-11-30).
 
-## Files committed here
+**The public repository includes only redistributable data:**
+- `public/fastllm-bench-100.csv`, the default benchmark (MIT / Apache-2.0 sources; see
+  [public/README.md](public/README.md));
+- `simpleqa/simpleqa_verified.csv` (MIT);
+- `wikidump/download.sh` (a script only).
+
+The other files below were used during the competition and are kept in the team's private
+archive, because their sources are non-commercial, no-derivatives, unlicensed or
+competition-only. The loaders in `src/fastllm/data/load_data.py` can rebuild most of the pool
+from the original sources, under each source's own terms.
+
+## Files used during the competition
 
 | Path | What it is | Origin | Licence | Publishable? |
 |---|---|---|---|---|

@@ -2,8 +2,8 @@
 
     fastllm pipelines
     fastllm run configs/experiments/round2-gpu.yaml [--only benchmark|judge] [--dry-run]
-    fastllm benchmark --pipeline round1-llamafile [--data final/questions_1611.csv] [--judge sglang]
-    fastllm evaluate --predictions results/run/predictions.jsonl --data final/questions_1611.csv
+    fastllm benchmark --pipeline round1-llamafile [--data public/fastllm-bench-100.csv] [--judge sglang]
+    fastllm evaluate --predictions results/run/predictions.jsonl --data public/fastllm-bench-100.csv
 """
 
 from __future__ import annotations

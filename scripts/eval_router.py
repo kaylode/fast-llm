@@ -17,7 +17,7 @@ from fastllm.pipelines.common.rule_routing import ROUTES, route_question
 
 def main() -> None:
     ap = argparse.ArgumentParser()
-    ap.add_argument("files", nargs="*", default=["final/questions_1611.csv", "final/samples/questions_500s_2211_42.csv"])
+    ap.add_argument("files", nargs="*", default=["public/fastllm-bench-100.csv"])
     ap.add_argument("--errors", type=int, default=5, help="sample misrouted questions to show per cell")
     args = ap.parse_args()
 
