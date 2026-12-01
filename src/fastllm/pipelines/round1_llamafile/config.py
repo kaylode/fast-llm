@@ -39,21 +39,9 @@ class ExperimentConfig:
     # - Qwen/Qwen3-1.7B
     # - Qwen/Qwen3-4B
 
-    # N_PROCESS = os.cpu_count()
-    # NUM_INSTANCES = 1
-    # NUM_SLOT_PER_INSTANCE = min(N_PROCESS // NUM_INSTANCES, 4)
-    # --parallel {NUM_SLOT_PER_INSTANCE} --threads-batch {N_PROCESS // NUM_INSTANCES} --threads {N_PROCESS // NUM_INSTANCES}
-
     MAX_QUESTION_TOKENS = 406  # (ctx_size // n_process) - max_new_tokens = 8096 // 16 - 100
 
     MODEL_LIST = [
-        # {
-        #     "MODEL_NAME": "google/gemma-3-270m-it",
-        #     "LLAMAFILE_FLAGS": "--server --nobrowser --parallel 3 --threads-batch 16 --threads 16 --host localhost --temp 1.0 -to 1800 -cb -c 8096 -b 2048 --verbose --flash-attn --mlock -ngl 999 --gpu auto", # -ngl 9999 --gpu auto
-        #     "PORTS": [1234, 1235],
-        #     "GGUF_FILE": '0', #"/app/src/inferencePipeline/gemma-3-270m-it.F16.gguf",
-        #     "GGUF_Q": 'Q8_0' #'Q4_K_M',
-        # },
         {
             "MODEL_NAME": "Qwen/Qwen3-4B",
             # Submitted flags (16-core competition machine). FASTLLM_LLAMAFILE_FLAGS replaces them,

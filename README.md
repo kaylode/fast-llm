@@ -13,10 +13,10 @@ It contains:
   - `round2-vllm`: the same approach on vLLM (GPU), using Qwen3-4B Q4_K_M with an
     fp8 KV cache and prefix caching.
 
-  Both run **as submitted by default**. Two post-competition features are opt-in:
-  **model-based routing** (`FASTLLM_ROUTING_MODE=llm`: the model classifies each
-  question's topic before answering) and, for round 2, the **Python math tool**
-  (`FASTLLM_USE_PYTHON_CODE=1`). See [PROVENANCE.md](PROVENANCE.md) and
+  Both run **as submitted by default**. Post-competition options: **rule-based** or
+  **model-based routing** (`FASTLLM_ROUTING_MODE=rules|llm`), and for round 2 the
+  **Python math tool** with multiple-choice matching (`FASTLLM_USE_PYTHON_CODE=1`). None
+  beat the submitted settings significantly; see [PROVENANCE.md](PROVENANCE.md) and
   [docs/experiments](docs/experiments).
 - **A Hugging Face Transformers baseline** (`hf-baseline`), with options for
   quantisation, attention type, static KV cache, speculative decoding,
