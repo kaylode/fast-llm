@@ -26,74 +26,86 @@ We had to answer single-turn questions on **algebra, geography, history and Chin
   - We built a structured LLM judge on SGLang using constrained decoding and math-verify grading.
   - We also measured efficiency and reported paired significance tests on our static curated dataset.
 
-## Tech stack
-
-**Inference**<br/>
-![Python 3.12](https://img.shields.io/badge/Python%203.12-3776AB?style=flat-square&logo=python&logoColor=white) ![PyTorch](https://img.shields.io/badge/PyTorch-EE4C2C?style=flat-square&logo=pytorch&logoColor=white) ![Hugging Face Transformers](https://img.shields.io/badge/Hugging%20Face%20Transformers-FFD21E?style=flat-square&logo=huggingface&logoColor=black) ![vLLM](https://img.shields.io/badge/vLLM-30A2FF?style=flat-square) ![llama.cpp](https://img.shields.io/badge/llama.cpp-555555?style=flat-square) ![Llamafile](https://img.shields.io/badge/Llamafile-555555?style=flat-square) ![GGUF](https://img.shields.io/badge/GGUF-555555?style=flat-square) ![NVIDIA CUDA](https://img.shields.io/badge/NVIDIA%20CUDA-76B900?style=flat-square&logo=nvidia&logoColor=white)
-
-**Evaluation**<br/>
-![SGLang](https://img.shields.io/badge/SGLang-6C47FF?style=flat-square) ![math-verify](https://img.shields.io/badge/math--verify-555555?style=flat-square) ![SymPy](https://img.shields.io/badge/SymPy-3B5526?style=flat-square&logo=sympy&logoColor=white) ![pandas](https://img.shields.io/badge/pandas-150458?style=flat-square&logo=pandas&logoColor=white) ![NumPy](https://img.shields.io/badge/NumPy-013243?style=flat-square&logo=numpy&logoColor=white) ![Weights & Biases](https://img.shields.io/badge/Weights%20&%20Biases-FFBE00?style=flat-square&logo=weightsandbiases&logoColor=black)
-
-**Engineering**<br/>
-![Pydantic](https://img.shields.io/badge/Pydantic-E92063?style=flat-square&logo=pydantic&logoColor=white) ![YAML](https://img.shields.io/badge/YAML-CB171E?style=flat-square&logo=yaml&logoColor=white) ![uv](https://img.shields.io/badge/uv-DE5FE9?style=flat-square&logo=uv&logoColor=white) ![Ruff](https://img.shields.io/badge/Ruff-D7FF64?style=flat-square&logo=ruff&logoColor=black) ![pytest](https://img.shields.io/badge/pytest-0A9EDC?style=flat-square&logo=pytest&logoColor=white) ![Docker](https://img.shields.io/badge/Docker-2496ED?style=flat-square&logo=docker&logoColor=white) ![GitHub Actions](https://img.shields.io/badge/GitHub%20Actions-2088FF?style=flat-square&logo=githubactions&logoColor=white)
-
 ## Architecture
 
 ```mermaid
 flowchart LR
-    cfg["configs/experiments/*.yaml<br/>(validated with Pydantic)"] -->|fastllm run| bench
-    subgraph bench["benchmark process"]
-        data["question files<br/>→ unique IDs"] --> pipe["pipeline<br/>loadPipeline()(questions)"]
-        pipe --> preds[(predictions.jsonl)]
-        preds --> eval["evaluation"]
+    cfg["Experiment config<br/>(YAML)"]
+
+    subgraph swap["Switchable"]
+        data["Question files"]
+        pipe["loadPipeline()<br/>CPU · GPU · baseline"]
     end
-    eval --> art[("results/&lt;run&gt;/<br/>config · environment · predictions<br/>judgments · metrics")]
-    art -->|one process per judge| judged[("results/&lt;run&gt;-judged-&lt;judge&gt;/")]
+
+    preds[("Predictions")]
+
+    subgraph fixed["Fixed scoring"]
+        eval["1. Evaluation<br/>rule-based"]
+        judge["2. Judgement<br/>one run per LLM judge"]
+    end
+
+    cfg -->|selects| data
+    cfg -->|selects + settings| pipe
+    cfg -.->|selects judges| judge
+    data -->|questions| pipe
+    pipe --> preds
+    preds --> eval
+    preds --> judge
+    data -->|reference answers| fixed
+    eval --> res[("Results")]
+    judge --> res
+
+    style swap stroke-dasharray: 6 4
 ```
 
-*Figure 1. What happens when we run an experiment.*
-- **An experiment is a YAML file, and we validate it before anything runs.** A typo fails
-  immediately instead of being quietly ignored, and the config actually used is saved next
-  to the results.
-- **Every pipeline speaks the same language:** `{questionID, question}` in,
-  `{questionID, answer, num_output_tokens, …}` out. That's the `loadPipeline()` contract
-  from the competition. We kept it, so the CPU, GPU and baseline pipelines can be swapped
-  freely, and we can score predictions that came from anywhere.
-- **Judges run in their own processes.** Each judge starts with the GPU to itself, and can
-  even live in a different Python environment from the model it's judging.
-- **We match answers to questions by ID and count every gap.** Our old evaluator zipped two
-  sorted lists, so one missing answer quietly shifted all the others.
-- **We only report tokens per second from real token counts** reported by the backend.
+*Figure 1. Overall pipeline.*
+- **Experiment config**: one YAML file selects the questions, the pipeline, and the judges.
+- **Switchable components**: quesitons get processed by the loadPipeline().
+- **Fixed scoring**: predictions are matched to reference answers by question ID. They are scored with rules (e.g, multiple-choice questions), or by LLM judge (e.g, open-ended questions).
 
 ```mermaid
-flowchart TB
-    q[questions] --> route{"routing<br/>label · rules · llm"}
-    route -->|math| tool{"Python math tool?<br/>(opt-in)"}
-    route -->|chinese / general| prompt[topic prompt]
-    tool -->|code runs| choice["map value → option<br/>'93.0' → 'B. 93'"]
-    tool -->|fails / no unique option| prompt
-    choice --> ans[answers + token counts]
-    prompt --> gen
-    subgraph gen[generation backend]
-        r1["round1-llamafile · CPU<br/>2 servers × 3 slots, Qwen3-4B Q5_K_M"]
-        r2["round2-vllm · GPU<br/>Qwen3-4B Q4_K_M, fp8 KV, prefix cache"]
-        hf["hf-baseline<br/>transformers.generate, batched"]
-    end
+flowchart LR
+    q["Questions"] --> route{"Topic routing<br/>label · rules · llm"}
+
+    route -->|math| tool["Python math tool (optional)<br/>model writes code, we run it"]
+    route -->|Chinese / other| prompt["Topic prompt"]
+
+    tool -->|usable result| ans["Answers<br/>+ token counts"]
+    tool -->|"off, failed or no clear match"| prompt
+    prompt --> gen["Model generation<br/>Llamafile (CPU) · vLLM (GPU)"]
     gen --> ans
+
+    q -.->|"baseline: one fixed prompt"| hf["HF Transformers"]
+    hf -.-> ans
 ```
 
-*Figure 2. Inside one pipeline.*
-- **Routing comes in three flavours:**
-  - `label` is what we submitted;
+*Figure 2. Inside the inference pipeline.*
+- **Routing comes in two options:**
   - `llm` asks the model to classify the topic;
-  - `rules` uses text patterns alone. Only three of our prompts genuinely differ (math,
-    Chinese, everything else), and simple rules send 97–99% of questions to the right one
-    without spending a generation pass. Asking the model managed 88%.
-- **We only turn the math tool's output into an option letter when exactly one option
-  matches.** That kept it honest: 42 of 43 mapped answers were right, and everything else
-  falls back to the normal math prompt.
-- **Each backend is an optional extra.** vLLM pins older versions of torch and transformers,
-  so we resolve it on its own and pin it to the exact stack we ran end to end.
+  - `rules` uses text patterns alone. It only separates math, Chinese and everything else, and sends 97–99% of questions to the right prompt, compared with 88% for llm.
+- The math tool runs Python code written by the model. A multiple-choice result is accepted only if it matches exactly one option. Otherwise, the question falls back to the normal math prompt.
+
+```mermaid
+flowchart LR
+    preds[("Predictions")] --> align["Match by question ID"]
+    gold["Questions +<br/>reference answers"] --> align
+
+    align --> rules["Rule-based scoring<br/>exact match · math grader"]
+    align --> judge["LLM judge<br/>HF model or SGLang server"]
+    align --> eff["Efficiency<br/>latency · tokens/s"]
+
+    rules --> score["Score per question<br/>0 or 1"]
+    judge --> score
+    score --> metrics[("Metrics<br/>overall · by topic, dataset, type")]
+    eff --> metrics
+```
+
+*Figure 3. Inside the evaluation pipeline.*
+
+- **Matching**: each prediction is paired with its reference answer by question ID. Missing or failed answers are counted and score 0.
+- **Rule-based scoring**: a fast check that needs no model. It uses exact match, plus a math grader that recognises equivalent answers.
+- **LLM-as-a-judge**: a separate model marks each answer correct or incorrect against the reference, so differently worded answers can still earn credit. Each judge runs separately and gets its own results.
+- **Efficiency**: we report total inference time and throughput.
 
 
 ## Data
@@ -109,20 +121,18 @@ We built our own question pool from public datasets to tune and test against dur
 | Seeded evaluation samples | 20 samples of 100 or 500 questions (6,000 questions), balanced across topics |
 | **Experiments in this README** | 12 benchmark runs (**4,000 generated answers**), 24 judge runs (**8,000 LLM-judge verdicts**), and the router checked offline on all 68,244 pool questions |
 
-Not all of those sources can be redistributed (some are non-commercial, no-derivatives, or
-competition-only), so the public repository ships
-**[fastllm-bench-100](data/public/README.md)**: 100 questions from MIT- and Apache-licensed
-sources (MMLU, SimpleQA-Verified, tiny_qa). It's the default for every config and test, and
-`scripts/build_public_benchmark.py` regenerates it. Where each source comes from, and its
-licence, is in [data/SOURCES.md](data/SOURCES.md).
 
 ## Results
 
-We ran all three pipelines on the same 100 questions of our competition dev set with
-Qwen3-4B, as submitted. These were shared machines, so treat the absolute numbers as
-indicative. The configs now default to the public `fastllm-bench-100`, so a rerun gives
-different numbers. The full write-ups are in
-[docs/experiments/](docs/experiments).
+We ran all three pipelines on the same 100 questions of our competition dev set with Qwen3-4B. The full write-ups are in [docs/experiments/](docs/experiments).
+
+- **Our CPU pipeline beats the baseline on both counts.** It finishes 1.6× sooner while
+  writing 8× more text (it works through the math step by step and runs Python), and it is
+  about 18 points more accurate.
+- **Moving to the GPU made us 45× faster than our CPU pipeline**, at similar accuracy. The
+  answers are more concise, and the Python tool is off, as submitted.
+- **Strict string matching punishes step-by-step answers**, so we trust the judged accuracy
+  more.
 
 | | HF Transformers baseline | Round 1: Llamafile | Round 2: vLLM |
 |---|---|---|---|
@@ -142,13 +152,6 @@ different numbers. The full write-ups are in
 | Exact-match + math-grader accuracy | **0.22** | 0.18 | 0.20 |
 | Failed or missing answers | 0 | 0 | 0 |
 
-- **Our CPU pipeline beats the baseline on both counts.** It finishes 1.6× sooner while
-  writing 8× more text (it works through the math step by step and runs Python), and it is
-  about 18 points more accurate.
-- **Moving to the GPU made us 45× faster than our CPU pipeline**, at similar accuracy. The
-  answers are more concise, and the Python tool is off, as submitted.
-- **Strict string matching punishes step-by-step answers**, so we trust the judged accuracy
-  more.
 
 ## Reproduce
 
@@ -205,6 +208,14 @@ deploy/sglang-judge/                      SGLang judge server
 docker/                                   one image per round
 ```
 
-Our original competition code is still in the git tags `round1-final`, `round2-final` and
-`archive/*`. Third-party code we include is listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md),
-and where our datasets come from in [data/SOURCES.md](data/SOURCES.md).
+
+## Tech stack
+
+- **Inference**:
+![Python 3.12](https://img.shields.io/badge/Python%203.12-3776AB?style=flat-square&logo=python&logoColor=white) ![PyTorch](https://img.shields.io/badge/PyTorch-EE4C2C?style=flat-square&logo=pytorch&logoColor=white) ![Hugging Face Transformers](https://img.shields.io/badge/Hugging%20Face%20Transformers-FFD21E?style=flat-square&logo=huggingface&logoColor=black) ![vLLM](https://img.shields.io/badge/vLLM-30A2FF?style=flat-square) ![llama.cpp](https://img.shields.io/badge/llama.cpp-555555?style=flat-square) ![Llamafile](https://img.shields.io/badge/Llamafile-555555?style=flat-square) ![GGUF](https://img.shields.io/badge/GGUF-555555?style=flat-square) ![NVIDIA CUDA](https://img.shields.io/badge/NVIDIA%20CUDA-76B900?style=flat-square&logo=nvidia&logoColor=white)
+
+- **Evaluation**:
+![SGLang](https://img.shields.io/badge/SGLang-6C47FF?style=flat-square) ![math-verify](https://img.shields.io/badge/math--verify-555555?style=flat-square) ![SymPy](https://img.shields.io/badge/SymPy-3B5526?style=flat-square&logo=sympy&logoColor=white) ![pandas](https://img.shields.io/badge/pandas-150458?style=flat-square&logo=pandas&logoColor=white) ![NumPy](https://img.shields.io/badge/NumPy-013243?style=flat-square&logo=numpy&logoColor=white) ![Weights & Biases](https://img.shields.io/badge/Weights%20&%20Biases-FFBE00?style=flat-square&logo=weightsandbiases&logoColor=black)
+
+- **Engineering**:
+![Pydantic](https://img.shields.io/badge/Pydantic-E92063?style=flat-square&logo=pydantic&logoColor=white) ![YAML](https://img.shields.io/badge/YAML-CB171E?style=flat-square&logo=yaml&logoColor=white) ![uv](https://img.shields.io/badge/uv-DE5FE9?style=flat-square&logo=uv&logoColor=white) ![Ruff](https://img.shields.io/badge/Ruff-D7FF64?style=flat-square&logo=ruff&logoColor=black) ![pytest](https://img.shields.io/badge/pytest-0A9EDC?style=flat-square&logo=pytest&logoColor=white) ![Docker](https://img.shields.io/badge/Docker-2496ED?style=flat-square&logo=docker&logoColor=white) ![GitHub Actions](https://img.shields.io/badge/GitHub%20Actions-2088FF?style=flat-square&logo=githubactions&logoColor=white)
