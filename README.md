@@ -1,8 +1,7 @@
-# FastLLM: LLM Efficiency Benchmark
+# FastLLM: Small Language Model Efficiency Benchmark
 
-**How fast can a 4B-parameter model answer questions on a plain CPU, and how much faster on a
-GPU, without getting dumber?** That was the question we spent a hackathon on, and this
-repository is where we answer it properly.
+**How fast can a small language model answer questions on different compute constraints ?** That was the question we were addressing at the hackathon, and this
+repository contains what we found.
 
 We are team **Attention, please**:
 
@@ -10,49 +9,22 @@ We are team **Attention, please**:
 - **Minh-Khoi Pham** ([@kaylode](https://github.com/kaylode))
 - **Thao-Nhu Nguyen**
 
-We built FastLLM for an LLM-inference hackathon in Ireland (November 2025). Like most hackathon
-code, ours worked on the night and was hard to trust afterwards. So we went back and rebuilt it.
-Every experiment is now a config file, every number in this README comes from a run you can
-repeat, and we fixed the measurement bugs that had been flattering our old results.
-
 ## The task
 
-We had to answer single-turn questions on **algebra, geography, history and Chinese** as fast
-as possible, without giving up accuracy. Submissions were scored 60% on LLM-as-a-judge accuracy
-and 40% on end-to-end latency. Only small open models were allowed (Qwen3 and Gemma 3, up to
-4B), and there was no internet at evaluation time. Round 1 ran on a 16-core CPU, round 2 on a GPU.
-The longer version is in [docs/task.md](docs/task.md).
+We had to answer single-turn questions on **algebra, geography, history and Chinese** as fast as possible, without giving up accuracy. Submissions were scored 60% on LLM-as-a-judge accuracy and 40% on end-to-end latency. Only small open models were allowed (Qwen3 and Gemma 3, up to 4B), and there was no internet at evaluation time. Round 1 ran on a 16-core AMD CPU, round 2 on a Nvidia GPU. The longer version is in [docs/task.md](docs/task.md).
 
-## What we worked on
+## The soluion
 
 - **Making small models fast.**
-  - On CPU, we quantised Qwen3-4B to GGUF (Q5_K_M) and served it with two Llamafile servers
-    using continuous batching.
-  - On GPU, we moved to vLLM with a Q4_K_M model, an fp8 KV cache, prefix caching and chunked
-    prefill.
-  - Our Hugging Face baseline lets us switch on static KV caching, speculative decoding,
-    `torch.compile` and bitsandbytes, so we could see what each one bought us.
-- **Orchestrating the model, not just calling it.**
-  - We route each question to a topic-specific prompt, in one of three ways: by its dataset
-    label, by asking the model, or with cheap text rules.
-  - For math, the model can write Python. We run that code and map the printed result back
-    to the right multiple-choice option.
-- **Measuring honestly.**
-  - We built a structured LLM judge on SGLang using constrained decoding, alongside an HF
-    judge and math-verify grading.
-  - We count real tokens (not words), match answers to questions by ID, and compare
-    configurations with paired significance tests instead of eyeballing one number.
-- **Engineering it properly.**
-  - A typed `src/` package with one CLI, with experiments as Pydantic-validated YAML.
-  - 88 tests and CI.
-  - Locked dependencies (uv), with the conflicting GPU and CPU stacks resolved separately.
-  - One Docker image per round.
-- **Keeping it safe and reproducible.**
-  - Model-written code only runs when we explicitly allow it, in an isolated,
-    resource-limited subprocess.
-  - Run logs never record secrets.
-  - Every run saves its config, its environment (git commit, packages, hardware, machine
-    load) and the raw predictions.
+  - On CPU, we quantised Qwen3-4B to GGUF (Q5_K_M) and served it with two Llamafile servers using continuous batching.
+  - On GPU, we moved to vLLM with a Q4_K_M model, an fp8 KV cache, prefix caching and chunked prefill.
+  - Our Hugging Face baseline sets a very simple but competitive anchor result to compare against (with torch-native static KV caching, speculative decoding, `torch.compile` and bitsandbytes)
+- **Orchestrating the model.**
+  - We route each question to a topic-specific prompt, in one of two ways: by asking the model, or with pre-defined heuristic rules.
+  - For math, the model can invoke a tool to write Python script. We run that code and map the printed result back to the right multiple-choice option.
+- **Evaluate the model.**
+  - We built a structured LLM judge on SGLang using constrained decoding and math-verify grading.
+  - We also measured efficiency and reported paired significance tests on our static curated dataset.
 
 ## Tech stack
 
